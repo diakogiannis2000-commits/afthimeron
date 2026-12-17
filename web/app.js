@@ -12,8 +12,11 @@ const AFM = x => { if (!/^\d{9}$/.test(x)) return false; let t = 0; for (let i =
 const fut = x => new Date(x + 'T12:00') > new Date() || 'Έχει λήξει. Ανέβασε έγγραφο σε ισχύ.';
 const DOY = ['Α΄ Αθηνών','Δ΄ Αθηνών','ΙΓ΄ Αθηνών','Καλλιθέας','Αμαρουσίου','Πειραιά','Περιστερίου','Αιγάλεω','Γλυφάδας','Χαλανδρίου','Κηφισιάς','Αχαρνών','Ελευσίνας','Παλλήνης','ΚΕΦΟΔΕ Αττικής','Άλλη'];
 const AREAS = ['Αθήνα (Κέντρο)','Καλλιθέα','Μαρούσι','Ασπρόπυργος','Πειραιάς','Γλυφάδα','Περιστέρι','Χαλάνδρι','Κηφισιά','Μεταμόρφωση','Νέα Σμύρνη','Αιγάλεω','Μοσχάτο','Ρέντης','Ελληνικό','Κορωπί','Μαγούλα','Χολαργός','Νέα Ιωνία','Μενίδι','Παλλήνη','Ελευσίνα','Άλλη'];
-const DOCS = {id_front:'Ταυτότητα, μπροστά', id_back:'Ταυτότητα, πίσω', selfie:'Selfie με ταυτότητα', licence:'Δίπλωμα', registration:'Άδεια κυκλοφορίας', insurance:'Ασφαλιστήριο', criminal_record:'Ποινικό μητρώο'};
+const DOCS = {id_front:'Ταυτότητα, μπροστά', id_back:'Ταυτότητα, πίσω', passport:'Διαβατήριο', selfie:'Selfie με το έγγραφο', licence:'Δίπλωμα, μπροστά', licence_back:'Δίπλωμα, πίσω', registration:'Άδεια κυκλοφορίας', insurance:'Ασφαλιστήριο', criminal_record:'Ποινικό μητρώο'};
 
+const IDTYPES = [['id_card','Δελτίο ταυτότητας'], ['passport','Διαβατήριο'], ['licence','Δίπλωμα οδήγησης']];
+const idt = d => d?.id_document_type || 'id_card';
+const on = (f, d) => !f.when || f.when(d);
 // k = στήλη στη βάση, ή είδος εγγράφου για ty:'file', ή δήλωση για ty:'check'
 const VS = {
  merchant: [
@@ -29,13 +32,17 @@ const VS = {
    {k:'terms', l:'Αποδέχομαι τους όρους χρήσης και την πολιτική απορρήτου', ty:'check', req:1},
    {k:'goods', l:'Δεν θα στέλνω απαγορευμένα, επικίνδυνα ή εύφλεκτα αντικείμενα', ty:'check', req:1}]}],
  driver: [
-  {t:'Ταυτότητα', why:'Ο ελεγκτής συγκρίνει τη selfie με τη φωτογραφία της ταυτότητας, ώστε ο έμπορος να ξέρει ποιος παίρνει το δέμα του. Τα αρχεία μπαίνουν σε ιδιωτικό χώρο και τα βλέπει μόνο ο ελεγκτής.', f:[
-   {k:'id_front', l:DOCS.id_front, ty:'file', req:1},
-   {k:'id_back', l:DOCS.id_back, ty:'file', req:1},
-   {k:'selfie', l:'Selfie κρατώντας την ταυτότητα', ty:'file', req:1, cap:'user'},
+  {t:'Ταυτότητα', why:'Μπορείς να ταυτοποιηθείς με ταυτότητα, διαβατήριο ή δίπλωμα οδήγησης. Ο ελεγκτής συγκρίνει τη selfie με τη φωτογραφία του εγγράφου, ώστε ο έμπορος να ξέρει ποιος παίρνει το δέμα του. Τα αρχεία μπαίνουν σε ιδιωτικό χώρο και τα βλέπει μόνο ο ελεγκτής.', f:[
+   {k:'id_document_type', l:'Με ποιο έγγραφο ταυτοποιείσαι', ty:'select', req:1, opts:IDTYPES},
+   {k:'id_front', l:DOCS.id_front, ty:'file', req:1, when:d => idt(d) === 'id_card'},
+   {k:'id_back', l:DOCS.id_back, ty:'file', req:1, when:d => idt(d) === 'id_card'},
+   {k:'passport', l:'Διαβατήριο, η σελίδα με τη φωτογραφία', ty:'file', req:1, when:d => idt(d) === 'passport'},
+   {k:'licence', l:'Δίπλωμα οδήγησης, μπροστά (με τη φωτογραφία)', ty:'file', req:1, when:d => idt(d) === 'licence'},
+   {k:'licence_back', l:'Δίπλωμα οδήγησης, πίσω', ty:'file', req:1, when:d => idt(d) === 'licence'},
+   {k:'selfie', l:'Selfie κρατώντας το έγγραφο', ty:'file', req:1, cap:'user'},
    {k:'date_of_birth', l:'Ημερομηνία γέννησης', ty:'date', req:1, v:x => (Date.now() - new Date(x + 'T12:00')) / 315576e5 >= 18 || 'Πρέπει να είσαι τουλάχιστον 18'}]},
   {t:'Όχημα', why:'Ο ελεγκτής βλέπει ότι δίπλωμα και ασφάλεια ισχύουν. Αν λήξουν, ο λογαριασμός σταματά αυτόματα να βλέπει προσφορές μέχρι να ανεβάσεις νέα.', f:[
-   {k:'licence', l:'Δίπλωμα οδήγησης', ty:'file', req:1},
+   {k:'licence', l:'Δίπλωμα οδήγησης, μπροστά', ty:'file', req:1, when:d => idt(d) !== 'licence'},
    {k:'licence_expiry', l:'Λήξη διπλώματος', ty:'date', req:1, v:fut},
    {k:'car_make_model', l:'Μάρκα και μοντέλο', req:1, ph:'π.χ. Toyota Yaris'},
    {k:'plate', l:'Πινακίδα', req:1, ph:'π.χ. ΙΚΥ 1234', v:x => /^[A-ZΑ-Ω]{3}[\s-]?\d{3,4}$/i.test(x) || 'Μορφή: 3 γράμματα και 4 ψηφία'},
@@ -152,17 +159,19 @@ function profileView() {
 
 // ---------- Βήματα επαλήθευσης ----------
 function fld(f) {
+  if (!on(f, draft)) return '';
   const id = 'v_' + f.k, v = draft[f.k] ?? '', opt = f.req || f.ty === 'check' ? '' : ' <span class="opt">(προαιρετικό)</span>';
   const lb = `<label for="${id}">${esc(f.l)}${opt}</label>`;
   let h;
   if (f.ty === 'file') { const has = docs[f.k]; h = lb + `<div class="up"><input type="file" id="${id}" accept="image/*,application/pdf"${f.cap ? ` capture="${f.cap}"` : ''}><span class="${has ? 'has' : ''}" id="s_${f.k}">${has ? 'Ανέβηκε' : 'Φωτογραφία ή PDF, έως 10 MB'}</span></div>`; }
-  else if (f.ty === 'select') h = lb + `<select id="${id}"><option value="">Επίλεξε…</option>${f.opts.map(o => `<option${o === v ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
+  else if (f.ty === 'select') h = lb + `<select id="${id}"><option value="">Επίλεξε…</option>${f.opts.map(o => { const [ov, ol] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(ov)}"${ov === v ? ' selected' : ''}>${esc(ol)}</option>`; }).join('')}</select>`;
   else if (f.ty === 'check') h = `<label class="chk"><input type="checkbox" id="${id}"${v ? ' checked' : ''}><span>${esc(f.l)}</span></label>`;
   else h = lb + `<input id="${id}" type="${f.ty || 'text'}"${f.ph ? ` placeholder="${esc(f.ph)}"` : ''} value="${esc(v)}">`;
   return h + `<div class="err" id="e_${f.k}"></div>`;
 }
 
 function wizard() {
+  if (profile.role === 'driver' && !draft.id_document_type) draft.id_document_type = 'id_card';
   const steps = VS[profile.role], n = steps.length; step = Math.min(step, n - 1); const st = steps[step];
   app.innerHTML = `<div class="g2"><div class="panel">
     <h2>Επαλήθευση ${profile.role === 'driver' ? 'οδηγού' : 'εμπόρου'}</h2>
@@ -176,6 +185,7 @@ function wizard() {
   vf.addEventListener('input', e => {
     const f = st.f.find(x => 'v_' + x.k === e.target.id); if (!f || f.ty === 'file') return;
     draft[f.k] = e.target.type === 'checkbox' ? e.target.checked : e.target.value; $('e_' + f.k).textContent = ''; saveDraft();
+    if (f.k === 'id_document_type') wizard();
   });
   vf.addEventListener('change', async e => {
     const f = st.f.find(x => 'v_' + x.k === e.target.id); if (!f || f.ty !== 'file') return;
@@ -188,7 +198,7 @@ function wizard() {
   vf.onsubmit = async e => {
     e.preventDefault(); if (busy) return;
     let bad = null;
-    st.f.forEach(f => {
+    st.f.filter(f => on(f, draft)).forEach(f => {
       let v = f.ty === 'file' ? docs[f.k] : draft[f.k]; if (typeof v === 'string') v = v.trim();
       let m = '';
       if (f.req && !v) m = f.ty === 'check' ? 'Απαιτείται' : f.ty === 'file' ? 'Ανέβασε το αρχείο' : 'Υποχρεωτικό';
@@ -222,6 +232,14 @@ async function submit() {
   const r = await sb.from(TABLE[role]).upsert(rec, {onConflict: 'user_id'});
   if (r.error) throw r.error;
   if (role === 'driver') {
+    // σβήνονται μόνο τα έγγραφα που δεν τα ζητά κανένα πεδίο (το δίπλωμα εμφανίζεται σε δύο βήματα)
+    const ff = VS.driver.flatMap(s => s.f).filter(f => f.ty === 'file');
+    const unused = [...new Set(ff.map(f => f.k))].filter(k => docs[k] && !ff.some(f => f.k === k && on(f, draft)));
+    if (unused.length) {
+      await sb.storage.from('documents').remove(unused.map(k => docs[k]));
+      await sb.from('documents').delete().eq('user_id', user.id).in('kind', unused);
+      unused.forEach(k => delete docs[k]);
+    }
     await sb.from('documents').update({expires_on: rec.licence_expiry}).eq('user_id', user.id).eq('kind', 'licence');
     await sb.from('documents').update({expires_on: rec.insurance_expiry}).eq('user_id', user.id).eq('kind', 'insurance');
   }
@@ -235,8 +253,8 @@ async function submit() {
 function statusView() {
   const s = row.status, drv = profile.role === 'driver';
   const expired = drv && s === 'approved' && (row.licence_expiry < today() || row.insurance_expiry < today());
-  const fields = VS[profile.role].flatMap(x => x.f).filter(f => f.ty !== 'check');
-  const rows = fields.map(f => `<li><span>${esc(f.l)}</span><b>${f.ty === 'file' ? (docs[f.k] ? 'ανέβηκε' : 'δεν δόθηκε') : esc(row[f.k] || '—')}</b></li>`).join('');
+  const fields = VS[profile.role].flatMap(x => x.f).filter(f => f.ty !== 'check' && on(f, row));
+  const rows = fields.map(f => `<li><span>${esc(f.l)}</span><b>${f.ty === 'file' ? (docs[f.k] ? 'ανέβηκε' : 'δεν δόθηκε') : esc(f.k === 'id_document_type' ? (IDTYPES.find(o => o[0] === idt(row)) || [])[1] : row[f.k] || '—')}</b></li>`).join('');
   app.innerHTML = `<div class="g2"><div class="panel">
     ${s === 'pending' ? `<p class="st">Υπό έλεγχο</p><p>Υποβλήθηκε ${esc(fmtDate(row.submitted_at))}. Ο έλεγχος γίνεται συνήθως μέσα σε 24 ώρες.</p>` : ''}
     ${s === 'approved' && !expired ? `<p class="st" style="color:var(--ok)">Επαληθευμένος λογαριασμός</p><p>${drv ? 'Μπορείς να αποδέχεσαι κούρσες.' : 'Μπορείς να δημοσιεύεις αποστολές.'} Η οθόνη ${drv ? 'προσφορών' : 'αποστολών'} είναι το επόμενο κομμάτι που φτιάχνουμε.</p>` : ''}
@@ -269,7 +287,7 @@ async function adminView() {
       drv && x.licence_expiry < today() && 'Το δίπλωμα έχει λήξει',
       drv && x.insurance_expiry < today() && 'Η ασφάλεια έχει λήξει'].filter(Boolean);
     const info = drv
-      ? [['Γέννηση', x.date_of_birth], ['Όχημα', x.car_make_model], ['Πινακίδα', x.plate], ['Χωράει', x.capacity], ['Λήξη διπλώματος', x.licence_expiry], ['Λήξη ασφάλειας', x.insurance_expiry], ['ΑΦΜ', x.afm], ['ΔΟΥ', x.doy]]
+      ? [['Έγγραφο ταυτότητας', (IDTYPES.find(o => o[0] === idt(x)) || [])[1]], ['Γέννηση', x.date_of_birth], ['Όχημα', x.car_make_model], ['Πινακίδα', x.plate], ['Χωράει', x.capacity], ['Λήξη διπλώματος', x.licence_expiry], ['Λήξη ασφάλειας', x.insurance_expiry], ['ΑΦΜ', x.afm], ['ΔΟΥ', x.doy]]
       : [['Επωνυμία', x.company_name], ['ΑΦΜ', x.afm], ['ΔΟΥ', x.doy], ['Διεύθυνση', x.address + ', ' + x.area], ['ΓΕΜΗ', x.gemi], ['Τύπος', x.business_type]];
     return `<article class="panel"><p><span class="badge">${drv ? 'Οδηγός' : 'Έμπορος'}</span></p>
      <h2>${esc(p.full_name)}</h2><p class="note">${esc(p.email)} · ${esc(p.phone)} · υποβλήθηκε ${esc(fmtDate(x.submitted_at))}</p>
