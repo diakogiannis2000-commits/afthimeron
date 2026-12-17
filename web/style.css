@@ -60,3 +60,30 @@ input,select,textarea{width:100%;min-height:44px;border:1px solid var(--line);bo
 .toast.show{opacity:1}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
 [hidden]{display:none!important}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+fieldset{border:1px solid var(--line);border-radius:14px;padding:4px 14px 14px;margin:16px 0 0}
+legend{font-weight:800;padding:0 6px}
+.est{margin-top:14px;padding:12px 14px;border-radius:12px;background:light-dark(#fbeee0,#2b221b);font-size:15px}
+.job{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 18px;display:grid;gap:10px}
+.jh{display:flex;justify-content:space-between;gap:12px;align-items:start}
+.route{font-weight:800;font-size:19px;line-height:1.25}
+.route small{display:block;font-weight:400;color:var(--mut);font-size:14px;margin-top:2px}
+.price{font-weight:800;font-size:28px;color:var(--red2);white-space:nowrap;line-height:1;text-align:end}
+.price small{display:block;font-size:13px;font-weight:600;color:var(--mut);margin-top:4px}
+.meta{display:flex;flex-wrap:wrap;gap:6px 14px;color:var(--mut);font-size:14px;align-items:center}
+.meta b{color:var(--ink);font-weight:600}
+.urgent{color:var(--red2)}
+.acts{display:flex;gap:10px;flex-wrap:wrap}.acts button{flex:1 1 140px}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;font-size:13px;color:var(--mut)}
+.steps span{border-top:5px solid var(--line);padding-top:4px}
+.steps span.on{border-color:var(--kraft);color:var(--ink);font-weight:600}
+.empty{color:var(--mut);padding:24px;text-align:center;border:2px dashed var(--line);border-radius:18px}
+.sum{display:flex;gap:24px;flex-wrap:wrap;margin-bottom:16px}
+.sum div{font-size:14px;color:var(--mut)}.sum b{display:block;font-size:28px;color:var(--ink);line-height:1.1}
+.okt{color:var(--ok);margin:0}
+.todo{margin:0;padding-left:20px;display:grid;gap:4px}
+.pv img{width:84px;height:64px;object-fit:cover;border-radius:8px}
+.job .docs{margin-top:0}
+.job label{margin-top:4px}
+.mutp{color:var(--mut)}
+@media(max-width:480px){.steps{font-size:12px}.steps span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.steps span:not(.on){color:transparent}.steps span.on:has(+ span:not(.on)),.steps span:last-child.on{color:var(--ink)}.steps span.on:not(:has(+ span:not(.on))):not(:last-child){color:transparent}}

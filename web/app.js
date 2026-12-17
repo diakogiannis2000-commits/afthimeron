@@ -71,6 +71,7 @@ const fail = e => { console.error(e); flash(e?.message || 'Κάτι πήγε σ�
 
 // ---------- Ροή ----------
 async function route() {
+  app.onclick = app.onchange = app.oninput = null;
   const { data: { session } } = await sb.auth.getSession();
   user = session?.user || null;
   $('out').hidden = !user;
@@ -88,6 +89,8 @@ async function route() {
   row = r.data; docs = Object.fromEntries((d.data || []).map(x => [x.kind, x.storage_path]));
   loadDraft();
   if (!row || editing) { if (row && !Object.keys(draft).length) draft = {...row}; return wizard(); }
+  const expired = profile.role === 'driver' && (row.licence_expiry < today() || row.insurance_expiry < today());
+  if (row.status === 'approved' && !expired) return workView();
   statusView();
 }
 
@@ -269,8 +272,9 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
 
 // ---------- Πίνακας ελεγκτή ----------
 async function adminView() {
-  app.innerHTML = `<div class="seg" role="group" style="max-width:520px">${[['pending','Υπό έλεγχο'],['approved','Εγκεκριμένοι'],['rejected','Για διόρθωση']].map(([k, t]) => `<button type="button" data-f="${k}" aria-pressed="${k === adminFilter}">${t}</button>`).join('')}</div><div id="al" class="list"><p class="note">Φόρτωση…</p></div>`;
+  app.innerHTML = `<div class="seg" role="group" style="max-width:680px">${[['pending','Υπό έλεγχο'],['approved','Εγκεκριμένοι'],['rejected','Για διόρθωση'],['jobs','Αποστολές']].map(([k, t]) => `<button type="button" data-f="${k}" aria-pressed="${k === adminFilter}">${t}</button>`).join('')}</div><div id="al" class="list"><p class="note">Φόρτωση…</p></div>`;
   app.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { adminFilter = b.dataset.f; adminView(); });
+  if (adminFilter === 'jobs') return adminJobs();
   const q = t => sb.from(t).select(`*, profile:profiles!${t}_user_id_fkey(full_name,phone,email)`).eq('status', adminFilter).order('submitted_at', {ascending: true});
   const [m, d] = await Promise.all([q('merchants'), q('drivers')]);
   if (m.error || d.error) return fail(m.error || d.error);
@@ -312,10 +316,263 @@ async function adminView() {
   };
 }
 
+// ---------- Αποστολές ----------
+const COORDS = {'Αθήνα (Κέντρο)':[37.984,23.728],'Καλλιθέα':[37.955,23.702],'Μαρούσι':[38.05,23.806],'Ασπρόπυργος':[38.061,23.589],'Πειραιάς':[37.942,23.646],'Γλυφάδα':[37.862,23.754],'Περιστέρι':[38.013,23.69],'Χαλάνδρι':[38.021,23.8],'Κηφισιά':[38.074,23.811],'Μεταμόρφωση':[38.063,23.759],'Νέα Σμύρνη':[37.946,23.714],'Αιγάλεω':[37.993,23.679],'Μοσχάτο':[37.951,23.68],'Ρέντης':[37.962,23.67],'Ελληνικό':[37.893,23.747],'Κορωπί':[37.899,23.873],'Μαγούλα':[38.08,23.523],'Χολαργός':[38.002,23.799],'Νέα Ιωνία':[38.036,23.757],'Μενίδι':[38.08,23.733],'Παλλήνη':[38.004,23.878],'Ελευσίνα':[38.041,23.542]};
+const SIZES = [['S','Μικρό (φάκελος, κουτάκι)',.8],['M','Κούτα μέχρι 20 κιλά',1],['L','Μεγάλη κούτα / 2-3 κούτες',1.35],['XL','Πολλά κιβώτια (γεμίζει πορτμπαγκάζ)',1.8]];
+const INV = [['invoice_delivery_note','Τιμολόγιο - δελτίο αποστολής'],['invoice','Τιμολόγιο'],['delivery_note','Δελτίο αποστολής']];
+const JST = {open:'Ανοιχτή', accepted:'Αποδεκτή', picked_up:'Παραλήφθηκε', delivered:'Παραδόθηκε', cancelled:'Ακυρώθηκε'};
+const STEPS = ['open','accepted','picked_up','delivered'];
+const lbl = (arr, v) => (arr.find(x => x[0] === v) || [])[1] || v;
+const eur = c => (c / 100).toFixed(2).replace('.', ',') + ' €';
+const net = j => Math.round(j.price_cents * (10000 - j.platform_fee_bps) / 10000);
+const km = (a, b) => { const p = COORDS[a], q = COORDS[b]; if (!p || !q) return null; const r = Math.PI / 180, dl = (q[0] - p[0]) * r, dn = (q[1] - p[1]) * r, h = Math.sin(dl / 2) ** 2 + Math.cos(p[0] * r) * Math.cos(q[0] * r) * Math.sin(dn / 2) ** 2; return Math.max(3, Math.round(12742 * Math.asin(Math.sqrt(h)) * 1.35)); };
+const suggest = (k, s) => Math.round((6 + k * .9) * (SIZES.find(x => x[0] === s) || [0, 0, 1])[2]);
+const hhmm = d => String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const left = iso => { const m = Math.round((new Date(iso) - new Date()) / 6e4); if (m < 0) return 'έληξε'; return m < 60 ? `σε ${m}λ` : m < 1440 ? `σε ${Math.floor(m / 60)}ώ ${m % 60}λ` : `σε ${Math.floor(m / 1440)} μέρες`; };
+const when = iso => { const d = new Date(iso), t = new Date(); return (ymd(d) === ymd(t) ? 'σήμερα ' : d.toLocaleDateString('el-GR', {weekday:'short', day:'numeric', month:'numeric'}) + ' ') + hhmm(d); };
+
+let jobs = [], contacts = {}, rejected = new Set(), pend = {}, recv = {}, urls = {}, chan = null, reloadT = null;
+
+// Φωτογραφίες από κινητό: μικραίνουν πριν ανέβουν (γρηγορότερα στο 4G)
+async function shrink(file) {
+  if (!file.type.startsWith('image/')) return file;
+  try {
+    const bmp = await createImageBitmap(file), s = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .82));
+    return blob ? new File([blob], 'photo.jpg', {type: 'image/jpeg'}) : file;
+  } catch (e) { return file; }
+}
+async function putFile(folder, file) {
+  if (file.size > 15e6) throw new Error('Το αρχείο είναι πολύ μεγάλο.');
+  file = await shrink(file);
+  const ext = file.type === 'application/pdf' ? 'pdf' : file.type === 'image/jpeg' ? 'jpg' : ((file.name.split('.').pop() || '').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg');
+  const path = `${user.id}/${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
+  const r = await sb.storage.from('documents').upload(path, file, {contentType: file.type || undefined});
+  if (r.error) throw r.error;
+  return path;
+}
+const where = () => new Promise(res => {
+  if (!navigator.geolocation) return res([null, null]);
+  navigator.geolocation.getCurrentPosition(p => res([p.coords.latitude, p.coords.longitude]), () => res([null, null]), {timeout: 6000, maximumAge: 60000});
+});
+async function sign(paths) {
+  const need = [...new Set(paths.filter(p => p && !urls[p]))];
+  if (!need.length) return;
+  const r = await sb.storage.from('documents').createSignedUrls(need, 3600);
+  (r.data || []).forEach(x => { if (x.signedUrl) urls[x.path] = x.signedUrl; });
+}
+const thumb = (path, label) => path ? `<a href="${esc(urls[path] || '#')}" target="_blank" rel="noopener">${/\.pdf$/i.test(path) ? '<span class="badge">PDF</span>' : `<img src="${esc(urls[path] || '')}" alt="${esc(label)}">`}${esc(label)}</a>` : '';
+
+async function loadJobs() {
+  const drv = profile.role === 'driver';
+  const q = drv
+    ? sb.from('jobs').select('*').or(`status.eq.open,driver_id.eq.${user.id}`).order('deadline', {ascending: true}).limit(200)
+    : sb.from('jobs').select('*').eq('merchant_id', user.id).order('created_at', {ascending: false}).limit(100);
+  const [j, c, r] = await Promise.all([q, sb.rpc('job_contacts'), drv ? sb.from('job_rejections').select('job_id') : Promise.resolve({data: []})]);
+  if (j.error || c.error || r.error) throw (j.error || c.error || r.error);
+  jobs = j.data; contacts = Object.fromEntries(c.data.map(x => [x.job_id, x])); rejected = new Set(r.data.map(x => x.job_id));
+  await sign(jobs.flatMap(x => drv ? (x.driver_id === user.id ? [x.invoice_path] : []) : [x.pickup_photo_path, x.proof_photo_path, x.no_invoice_photo_path]));
+}
+
+async function workView() {
+  try { await loadJobs(); } catch (e) { return fail(e); }
+  if (profile.role === 'merchant') merchantView(); else driverView();
+  if (!chan) chan = sb.channel('jobs-' + user.id)
+    .on('postgres_changes', {event: '*', schema: 'public', table: 'jobs'}, () => { clearTimeout(reloadT); reloadT = setTimeout(refresh, 400); })
+    .subscribe();
+}
+async function refresh() {
+  if (!$('jl') && !$('offers')) return;
+  try { await loadJobs(); } catch (e) { return; }
+  if (profile.role === 'merchant') $('jl').innerHTML = merchantList(); else driverLists();
+}
+
+// ----- Έμπορος -----
+function merchantView() {
+  const d = new Date(Date.now() + 3 * 36e5), opts = a => a.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join('');
+  const areas = AREAS.map(a => `<option>${esc(a)}</option>`).join('');
+  app.innerHTML = `<div class="g2">
+  <form class="panel" id="jf" novalidate><h2>Νέα αποστολή</h2>
+   <div class="row2"><div><label for="j_fa">Παραλαβή από</label><select id="j_fa"><option value="">Περιοχή…</option>${areas}</select></div>
+    <div><label for="j_ta">Παράδοση σε</label><select id="j_ta"><option value="">Περιοχή…</option>${areas}</select></div></div>
+   <label for="j_fd">Διεύθυνση παραλαβής</label><input id="j_fd" placeholder="π.χ. Θησέως 120, ή μεταφορική και κατάστημα">
+   <label for="j_td">Διεύθυνση παράδοσης</label><input id="j_td" placeholder="π.χ. Μεταφορική Ερμής, Ασπρόπυργος">
+   <div class="row2"><div><label for="j_dd">Ημέρα</label><input id="j_dd" type="date" value="${ymd(d)}" min="${ymd(new Date())}"></div>
+    <div><label for="j_dt">Παράδοση έως</label><input id="j_dt" type="time" value="${hhmm(d)}"></div></div>
+   <label for="j_sz">Μέγεθος</label><select id="j_sz">${opts(SIZES).replace('value="M"', 'value="M" selected')}</select>
+   <div class="row2"><div><label for="j_pr">Αμοιβή (€)</label><input id="j_pr" type="number" min="5" step="1" inputmode="numeric"></div>
+    <div><label for="j_ph">Τηλέφωνο παραλαβής</label><input id="j_ph" type="tel" value="${esc(profile.phone)}"></div></div>
+   <div class="est" id="j_est">Διάλεξε περιοχές για πρόταση τιμής.</div>
+   <fieldset><legend>Παραστατικό</legend>
+    <p class="note">Χωρίς τιμολόγιο ή δελτίο αποστολής ο οδηγός δεν παραλαμβάνει το δέμα. Το βλέπει μόνο ο οδηγός που θα αναλάβει την κούρσα.</p>
+    <div class="row2"><div><label for="j_it">Είδος</label><select id="j_it">${opts(INV)}</select></div>
+     <div><label for="j_in">Αριθμός</label><input id="j_in" placeholder="π.χ. ΤΔΑ 1234"></div></div>
+    <label for="j_if">Φωτογραφία ή PDF</label><div class="up"><input type="file" id="j_if" accept="image/*,application/pdf"><span id="j_ifs">Υποχρεωτικό</span></div>
+   </fieldset>
+   <label for="j_no">Σημειώσεις για τον οδηγό <span class="opt">(προαιρετικό)</span></label><textarea id="j_no" rows="2" placeholder="π.χ. ρωτήστε στο γκισέ για το δέμα"></textarea>
+   <div class="err" id="j_err"></div>
+   <button class="primary wide">Δημοσίευση αποστολής</button>
+  </form>
+  <div><h2>Οι αποστολές μου</h2><div class="list" id="jl">${merchantList()}</div></div></div>`;
+  const est = () => {
+    const k = km($('j_fa').value, $('j_ta').value);
+    if (!k) { $('j_est').textContent = 'Διάλεξε περιοχές για πρόταση τιμής.'; return; }
+    const p = suggest(k, $('j_sz').value);
+    $('j_est').innerHTML = `Απόσταση περίπου <b>${k} χλμ</b>. Προτεινόμενη αμοιβή <b>${p} €</b>.`;
+    if (!$('j_pr').dataset.t) $('j_pr').value = p;
+  };
+  ['j_fa', 'j_ta', 'j_sz'].forEach(i => $(i).onchange = est);
+  $('j_pr').oninput = () => $('j_pr').dataset.t = 1;
+  $('j_if').onchange = () => { const f = $('j_if').files[0]; $('j_ifs').textContent = f ? 'Επιλέχθηκε: ' + f.name : 'Υποχρεωτικό'; $('j_ifs').className = f ? 'has' : ''; };
+  $('jf').onsubmit = async e => {
+    e.preventDefault(); if (busy) return;
+    const v = i => $(i).value.trim(), file = $('j_if').files[0];
+    const dl = new Date(`${v('j_dd')}T${v('j_dt')}`), price = Math.round(+v('j_pr') * 100);
+    const msg = !v('j_fa') || !v('j_ta') ? 'Διάλεξε περιοχή παραλαβής και παράδοσης.'
+      : !v('j_fd') || !v('j_td') ? 'Συμπλήρωσε τις διευθύνσεις.'
+      : isNaN(dl) || dl <= new Date() ? 'Η προθεσμία πρέπει να είναι στο μέλλον.'
+      : !(price >= 500) ? 'Η ελάχιστη αμοιβή είναι 5 €.'
+      : !v('j_in') ? 'Συμπλήρωσε τον αριθμό του παραστατικού.'
+      : !file ? 'Ανέβασε φωτογραφία ή PDF του παραστατικού.' : '';
+    $('j_err').textContent = msg; if (msg) return;
+    busy = true; e.submitter.disabled = true; e.submitter.textContent = 'Δημοσίευση…';
+    try {
+      const invoice_path = await putFile('invoices', file);
+      const r = await sb.from('jobs').insert({merchant_id: user.id, pickup_area: v('j_fa'), pickup_address: v('j_fd'), dropoff_area: v('j_ta'), dropoff_address: v('j_td'),
+        pickup_lat: COORDS[v('j_fa')]?.[0], pickup_lng: COORDS[v('j_fa')]?.[1], dropoff_lat: COORDS[v('j_ta')]?.[0], dropoff_lng: COORDS[v('j_ta')]?.[1],
+        deadline: dl.toISOString(), size: v('j_sz'), price_cents: price, contact_phone: v('j_ph') || null, notes: v('j_no') || null,
+        invoice_type: v('j_it'), invoice_number: v('j_in'), invoice_path});
+      if (r.error) throw r.error;
+      flash('Η αποστολή δημοσιεύτηκε. Οι οδηγοί τη βλέπουν τώρα.');
+      busy = false; merchantView(); refresh();
+    } catch (err) { fail(err); } finally { busy = false; if (e.submitter.isConnected) { e.submitter.disabled = false; e.submitter.textContent = 'Δημοσίευση αποστολής'; } }
+  };
+  $('jl').onclick = jobAction;
+}
+
+const steps = j => j.status === 'cancelled' ? '' : `<div class="steps">${STEPS.map((s, i) => `<span class="${i <= STEPS.indexOf(j.status) ? 'on' : ''}">${JST[s]}</span>`).join('')}</div>`;
+const head = (j, priceHtml) => `<div class="jh"><div class="route">${esc(j.pickup_area)} → ${esc(j.dropoff_area)}<small>${esc(j.pickup_address)} → ${esc(j.dropoff_address)}</small></div><div class="price">${priceHtml}</div></div>`;
+const meta = j => { const k = km(j.pickup_area, j.dropoff_area), open = ['open', 'accepted', 'picked_up'].includes(j.status), lf = left(j.deadline);
+  return `<div class="meta"><span>Έως <b>${esc(when(j.deadline))}</b>${open ? ` <span class="${/έληξε|λ$/.test(lf) && !/ώ/.test(lf) ? 'urgent' : ''}">(${lf})</span>` : ''}</span><span>${esc(lbl(SIZES, j.size))}</span>${k ? `<span>περίπου ${k} χλμ</span>` : ''}</div>`; };
+
+function merchantList() {
+  if (!jobs.length) return '<div class="empty">Δεν έχεις αποστολές ακόμη. Η πρώτη σου είναι αριστερά.</div>';
+  return jobs.map(j => {
+    const c = contacts[j.id];
+    const who = c ? `<div class="meta"><span>Οδηγός: <b>${esc(c.name)}</b>, ${esc(c.car)} (${esc(c.plate)})</span>${c.phone ? `<span>Τηλ. <b>${esc(c.phone)}</b></span>` : ''}</div>` : '';
+    const photos = [thumb(j.pickup_photo_path, 'Στην παραλαβή'), thumb(j.proof_photo_path, 'Στην παράδοση'), thumb(j.no_invoice_photo_path, 'Χωρίς παραστατικό')].join('');
+    return `<article class="job">${head(j, eur(j.price_cents))}${meta(j)}
+     <div class="meta"><span>${esc(lbl(INV, j.invoice_type))} <b>${esc(j.invoice_number)}</b></span><span class="badge">${JST[j.status]}</span></div>
+     ${who}${steps(j)}
+     ${j.status === 'delivered' ? `<p class="okt">Παραδόθηκε ${esc(when(j.delivered_at))}. Το παρέλαβε: <b>${esc(j.received_by)}</b>.</p>` : ''}
+     ${j.cancel_reason === 'no_invoice' ? '<p class="warn">Ο οδηγός δεν βρήκε παραστατικό στο δέμα και η κούρσα ακυρώθηκε.</p>' : ''}
+     ${j.cancel_reason === 'merchant' ? '<p class="note">Την ακύρωσες εσύ.</p>' : ''}
+     ${photos ? `<div class="docs">${photos}</div>` : ''}
+     ${j.status === 'open' ? `<div class="acts"><button type="button" class="ghost" data-a="up" data-id="${j.id}">+3 € για γρηγορότερη αποδοχή</button><button type="button" class="ghost" data-a="cancel" data-id="${j.id}">Ακύρωση</button></div>` : ''}
+    </article>`;
+  }).join('');
+}
+
+// ----- Οδηγός -----
+function driverView() {
+  app.innerHTML = `<div class="sum" id="dsum"></div><div class="g2">
+   <div><h2>Διαθέσιμες προσφορές</h2><div class="list" id="offers"></div></div>
+   <div><h2>Οι κούρσες μου</h2><div class="list" id="runs"></div></div></div>`;
+  driverLists();
+  app.onclick = jobAction;
+  app.onchange = e => {
+    const id = e.target.dataset.photo; if (!id) return;
+    const f = e.target.files[0]; if (!f) return;
+    if (pend[id]?.url) URL.revokeObjectURL(pend[id].url);
+    pend[id] = {file: f, url: URL.createObjectURL(f)};
+    const pv = $('pv_' + id); if (pv) pv.innerHTML = `<img src="${pend[id].url}" alt="Η φωτογραφία σου">`;
+  };
+  app.oninput = e => { if (e.target.dataset.recv) recv[e.target.dataset.recv] = e.target.value; };
+}
+function driverLists() {
+  const now = new Date();
+  const offers = jobs.filter(j => j.status === 'open' && !rejected.has(j.id) && new Date(j.deadline) > now);
+  const mine = jobs.filter(j => j.driver_id === user.id).sort((a, b) => STEPS.indexOf(b.status === 'cancelled' ? 'delivered' : b.status) - STEPS.indexOf(a.status === 'cancelled' ? 'delivered' : a.status) || 0);
+  const active = mine.filter(j => ['accepted', 'picked_up'].includes(j.status)), done = mine.filter(j => j.status === 'delivered' && ymd(new Date(j.delivered_at)) === ymd(now));
+  $('dsum').innerHTML = `<div><b>${eur(done.reduce((s, j) => s + net(j), 0))}</b>κέρδη σήμερα</div><div><b>${done.length}</b>παραδόσεις σήμερα</div><div><b>${active.length}</b>σε εξέλιξη</div><div><b>${offers.length}</b>νέες προσφορές</div>`;
+  $('offers').innerHTML = offers.length ? offers.map(j => `<article class="job">${head(j, `${eur(j.price_cents)}<small>καθαρά ${eur(net(j))}</small>`)}${meta(j)}
+    ${j.notes ? `<div class="meta">${esc(j.notes)}</div>` : ''}<div class="meta"><span>Με ${esc(lbl(INV, j.invoice_type).toLowerCase())}</span></div>
+    <div class="acts"><button type="button" class="ghost" data-a="rej" data-id="${j.id}">Όχι, ευχαριστώ</button><button type="button" class="okb" data-a="acc" data-id="${j.id}">Αποδοχή</button></div></article>`).join('')
+    : '<div class="empty">Καμία νέα προσφορά αυτή τη στιγμή. Θα εμφανιστούν εδώ αμέσως μόλις δημοσιευτούν.</div>';
+  $('runs').innerHTML = mine.length ? mine.map(runCard).join('') : '<div class="empty">Αποδέξου μια προσφορά για να ξεκινήσεις.</div>';
+}
+function runCard(j) {
+  const c = contacts[j.id] || {}, p = pend[j.id];
+  const photo = (lab) => `<label for="ph_${j.id}">${lab}</label><div class="up"><input type="file" id="ph_${j.id}" data-photo="${j.id}" accept="image/*" capture="environment"><span id="pv_${j.id}" class="pv">${p ? `<img src="${p.url}" alt="Η φωτογραφία σου">` : ''}</span></div>`;
+  let body = '';
+  if (j.status === 'accepted') body = `
+    <ol class="todo"><li>Πήγαινε στο <b>${esc(j.pickup_address)}</b>, ${esc(j.pickup_area)}.</li>
+     <li>Έλεγξε ότι το δέμα έχει <b>${esc(lbl(INV, j.invoice_type).toLowerCase())} αρ. ${esc(j.invoice_number)}</b>${j.invoice_path ? ` (<a href="${esc(urls[j.invoice_path] || '#')}" target="_blank" rel="noopener">δες το</a>)` : ''}.</li>
+     <li>Βγάλε φωτογραφία το δέμα μαζί με το παραστατικό.</li></ol>
+    ${photo('Φωτογραφία παραλαβής')}
+    <div class="acts"><button type="button" class="okb" data-a="pick" data-id="${j.id}">Παρέλαβα το δέμα</button></div>
+    <div class="acts"><button type="button" class="ghost" data-a="noinv" data-id="${j.id}">Δεν υπάρχει παραστατικό</button><button type="button" class="ghost" data-a="drop" data-id="${j.id}">Δεν μπορώ τελικά</button></div>`;
+  if (j.status === 'picked_up') body = `
+    <ol class="todo"><li>Πήγαινε στο <b>${esc(j.dropoff_address)}</b>, ${esc(j.dropoff_area)}, έως <b>${esc(when(j.deadline))}</b>.</li>
+     <li>Άφησε το δέμα και βγάλε φωτογραφία ότι το άφησες και είναι σε καλή κατάσταση.</li></ol>
+    ${photo('Φωτογραφία παράδοσης')}
+    <label for="rb_${j.id}">Ποιος το παρέλαβε</label><input id="rb_${j.id}" data-recv="${j.id}" value="${esc(recv[j.id] || '')}" placeholder="π.χ. Γιώργος, γκισέ μεταφορικής">
+    <div class="acts"><button type="button" class="okb" data-a="done" data-id="${j.id}">Παραδόθηκε</button></div>`;
+  if (j.status === 'delivered') body = `<p class="okt">Παραδόθηκε ${esc(when(j.delivered_at))}. Κέρδος ${eur(net(j))}.</p>`;
+  if (j.status === 'cancelled') body = `<p class="note">${j.cancel_reason === 'no_invoice' ? 'Ακυρώθηκε: δεν υπήρχε παραστατικό.' : 'Ακυρώθηκε.'}</p>`;
+  return `<article class="job">${head(j, j.status === 'cancelled' ? `<s class="mutp">${eur(net(j))}</s><small>δεν πληρώνεται</small>` : `${eur(net(j))}<small>καθαρά</small>`)}${meta(j)}
+   ${c.name ? `<div class="meta"><span>${esc(c.company || '')}, ${esc(c.name)}</span>${c.phone ? `<span>Τηλ. <b>${esc(c.phone)}</b></span>` : ''}</div>` : ''}
+   ${j.notes ? `<div class="meta">${esc(j.notes)}</div>` : ''}${steps(j)}${body}</article>`;
+}
+
+async function jobAction(e) {
+  const b = e.target.closest('[data-a]'); if (!b || busy) return;
+  const id = +b.dataset.id, a = b.dataset.a, j = jobs.find(x => x.id === id); if (!j) return;
+  const needPhoto = ['pick', 'noinv', 'done'].includes(a);
+  if (needPhoto && !pend[id]) { flash(a === 'done' ? 'Βγάλε πρώτα φωτογραφία το δέμα εκεί που το άφησες.' : 'Βγάλε πρώτα φωτογραφία το δέμα.'); $('ph_' + id)?.focus(); return; }
+  if (a === 'done' && !(recv[id] || '').trim()) { flash('Γράψε ποιος παρέλαβε το δέμα.'); $('rb_' + id)?.focus(); return; }
+  busy = true; b.disabled = true; const txt = b.textContent; b.textContent = 'Περίμενε…';
+  try {
+    let r;
+    if (a === 'acc') r = await sb.rpc('accept_job', {p_job: id});
+    if (a === 'rej') r = await sb.from('job_rejections').insert({job_id: id, driver_id: user.id});
+    if (a === 'drop') r = await sb.rpc('release_job', {p_job: id});
+    if (a === 'cancel') r = await sb.rpc('cancel_job', {p_job: id});
+    if (a === 'up') r = await sb.rpc('raise_job_price', {p_job: id, p_new_price_cents: j.price_cents + 300});
+    if (needPhoto) {
+      const [path, [lat, lng]] = await Promise.all([putFile('jobs', pend[id].file), a === 'noinv' ? Promise.resolve([null, null]) : where()]);
+      if (a === 'pick') r = await sb.rpc('pick_up_job', {p_job: id, p_photo: path, p_lat: lat, p_lng: lng});
+      if (a === 'noinv') r = await sb.rpc('report_missing_invoice', {p_job: id, p_photo: path});
+      if (a === 'done') r = await sb.rpc('deliver_job', {p_job: id, p_photo: path, p_received_by: recv[id].trim(), p_lat: lat, p_lng: lng});
+    }
+    if (r?.error) throw r.error;
+    if (needPhoto) { URL.revokeObjectURL(pend[id].url); delete pend[id]; }
+    flash({acc: 'Ανέλαβες την κούρσα', rej: 'Η προσφορά κρύφτηκε', drop: 'Η κούρσα επέστρεψε στις προσφορές', cancel: 'Η αποστολή ακυρώθηκε', up: 'Η αμοιβή ανέβηκε 3 €',
+      pick: 'Καταγράφηκε η παραλαβή', noinv: 'Η κούρσα ακυρώθηκε. Ενημερώθηκε ο έμπορος.', done: `Παραδόθηκε. +${eur(net(j))}`}[a]);
+    busy = false; await refresh();
+  } catch (err) { fail(err); } finally { busy = false; if (b.isConnected) { b.disabled = false; b.textContent = txt; } }
+}
+
+// ----- Ελεγκτής: όλες οι αποστολές -----
+async function adminJobs() {
+  const r = await sb.from('jobs').select('*').order('created_at', {ascending: false}).limit(100);
+  if (r.error) return fail(r.error);
+  await sign(r.data.flatMap(x => [x.invoice_path, x.pickup_photo_path, x.proof_photo_path, x.no_invoice_photo_path]));
+  $('al').innerHTML = r.data.length ? r.data.map(j => `<article class="job">${head(j, eur(j.price_cents))}${meta(j)}
+    <div class="meta"><span class="badge">${JST[j.status]}</span>${j.cancel_reason === 'no_invoice' ? '<span class="warn">Χωρίς παραστατικό</span>' : ''}${j.received_by ? `<span>Παρέλαβε: <b>${esc(j.received_by)}</b></span>` : ''}</div>
+    <div class="docs">${[thumb(j.invoice_path, 'Παραστατικό ' + (j.invoice_number || '')), thumb(j.pickup_photo_path, 'Παραλαβή'), thumb(j.proof_photo_path, 'Παράδοση'), thumb(j.no_invoice_photo_path, 'Χωρίς παραστατικό')].join('')}</div></article>`).join('')
+    : '<div class="panel"><p>Δεν υπάρχουν αποστολές ακόμη.</p></div>';
+}
+
 // ---------- Εκκίνηση ----------
-$('out').onclick = async () => { await sb.auth.signOut(); };
-sb.auth.onAuthStateChange((ev) => {
+$('out').onclick = async () => { if (chan) { sb.removeChannel(chan); chan = null; } await sb.auth.signOut(); };
+sb.auth.onAuthStateChange((ev, session) => {
   if (ev === 'PASSWORD_RECOVERY') return setTimeout(newPasswordView, 0);
+  // Το SIGNED_IN έρχεται και όταν ο χρήστης ξαναγυρνά στην καρτέλα: τότε δεν ξαναφτιάχνουμε την οθόνη (θα χανόταν ό,τι γράφει)
+  if (ev === 'SIGNED_IN' && user && session?.user?.id === user.id) return;
   if (ev === 'INITIAL_SESSION' || ev === 'SIGNED_IN' || ev === 'SIGNED_OUT') { editing = false; setTimeout(route, 0); }
 });
 }
