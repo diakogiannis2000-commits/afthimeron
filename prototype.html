@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Αυθημερόν</title>
+<meta name="claude:search" content="Πρωτότυπο εφαρμογής αυθημερόν παραδόσεων δεμάτων με αυτοκίνητο για εμπόρους στην Αττική. Ο έμπορος ανεβάζει δρομολόγιο, προθεσμία και αμοιβή, και ο οδηγός βλέπει τις προσφορές και πατά αποδοχή ή απόρριψη. Έχει και βήμα-βήμα επαλήθευση λογαριασμού με ΑΦΜ, ταυτότητα, δίπλωμα, ασφάλεια και IBAN, και πίνακα έγκρισης. Κόκκινη μπάρα, λευκές κάρτες, μοιάζει με εφαρμογή διανομής τύπου courier marketplace.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Commissioner:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f4efe7,#14110f);--card:light-dark(#fff,#211c19);--ink:light-dark(#1a1412,#f5eee6);--mut:light-dark(#6d625a,#b3a79c);
+--red:#e8381e;--red2:light-dark(#c42a12,#ff5a3c);--kraft:light-dark(#c8955a,#d9a86c);--line:light-dark(#e7ddd0,#3a322c);--ok:light-dark(#0f7a4a,#3fd08c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Commissioner,"Noto Sans",system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;font-size:16px}
+button{cursor:pointer;min-height:44px;border-radius:12px;border:0;padding:0 18px;font-weight:600}
+:focus-visible{outline:3px solid var(--kraft);outline-offset:2px}
+header{background:var(--red);color:#fff;padding:20px max(5vw,16px) 0}
+.top{max-width:1240px;margin:auto;display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between}
+h1{font-size:clamp(32px,6vw,52px);line-height:1.05;margin:0;font-weight:800}
+.sub{margin:6px 0 0;opacity:.92;max-width:60ch}
+.tabs{display:flex;gap:6px;margin-top:18px}
+.tabs button{background:transparent;color:#fff;border-radius:12px 12px 0 0;padding:0 22px;font-size:17px}
+.tabs button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+main{max-width:1240px;margin:auto;padding:24px max(5vw,16px) 48px}
+.grid{display:grid;gap:24px;grid-template-columns:minmax(0,5fr) minmax(0,7fr)}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+h2{font-size:22px;margin:0 0 12px;line-height:1.2}
+.panel{background:var(--card);border-radius:18px;padding:20px;border:1px solid var(--line)}
+label{display:block;font-weight:600;font-size:14px;margin:12px 0 4px}
+input,select,textarea{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--bg);color:var(--ink)}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.est{margin-top:14px;padding:12px 14px;border-radius:12px;background:light-dark(#fbeee0,#2b221b);font-size:15px}
+.est b{font-size:18px}
+.primary{background:var(--red);color:#fff;width:100%;margin-top:16px;font-size:17px}
+.ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}
+.okb{background:var(--ok);color:#fff}
+.list{display:grid;gap:14px}
+.job{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 18px;display:grid;gap:10px}
+.jh{display:flex;justify-content:space-between;gap:12px;align-items:start}
+.route{font-weight:800;font-size:19px;line-height:1.25}
+.route small{display:block;font-weight:400;color:var(--mut);font-size:14px}
+.price{font-weight:800;font-size:30px;color:var(--red2);white-space:nowrap;line-height:1}
+.price small{display:block;font-size:13px;font-weight:600;color:var(--mut);text-align:end;margin-top:4px}
+.meta{display:flex;flex-wrap:wrap;gap:6px 14px;color:var(--mut);font-size:14px}
+.meta b{color:var(--ink);font-weight:600}
+.urgent{color:var(--red2)!important}
+.acts{display:flex;gap:10px;flex-wrap:wrap}.acts button{flex:1 1 140px}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;font-size:13px;color:var(--mut)}
+.steps span{border-top:5px solid var(--line);padding-top:4px}
+.steps span.on{border-color:var(--kraft);color:var(--ink);font-weight:600}
+.empty{color:var(--mut);padding:24px;text-align:center;border:2px dashed var(--line);border-radius:18px}
+.box{width:120px;flex:none}
+.hero{display:flex;gap:18px;align-items:center}
+.note{font-size:13px;color:var(--mut);margin-top:10px}
+.sum{display:flex;gap:24px;flex-wrap:wrap;margin-bottom:16px}
+.sum div{font-size:14px;color:var(--mut)}.sum b{display:block;font-size:28px;color:var(--ink);line-height:1.1}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}
+.toast.show{opacity:1}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+[hidden]{display:none!important}
+.tabs{flex-wrap:wrap}
+.ban{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;background:light-dark(#fff3d6,#2e2510);border:1px solid light-dark(#efd193,#5a4618);border-radius:14px;padding:12px 16px;margin-bottom:20px}
+.ban.ok{background:light-dark(#e3f5ec,#0f2a1d);border-color:light-dark(#a8dcc2,#1f5a3d)}
+.ban button{background:var(--ink);color:var(--bg)}
+.g2{display:grid;gap:24px;grid-template-columns:minmax(0,7fr) minmax(0,5fr)}
+@media(max-width:860px){.g2{grid-template-columns:minmax(0,1fr)}}
+.seg{display:inline-flex;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px;gap:4px;margin-bottom:18px}
+.seg button{background:transparent;color:var(--ink);min-height:40px}
+.seg button[aria-pressed=true]{background:var(--red);color:#fff}
+.stepper{display:flex;gap:6px;margin:0 0 18px;padding:0;list-style:none;flex-wrap:wrap}
+.stepper li{flex:1 1 90px;font-size:13px;color:var(--mut);border-top:5px solid var(--line);padding-top:5px}
+.stepper li.dn{border-color:var(--kraft);color:var(--ink)}
+.stepper li.cur{border-color:var(--red);color:var(--ink);font-weight:600}
+.err{color:var(--red2);font-size:14px;min-height:0}
+.err:not(:empty){margin-top:4px}
+.opt{font-weight:400;color:var(--mut)}
+.inl{display:flex;gap:8px}.inl input{flex:1}.inl button{flex:none}
+.up{display:flex;gap:12px;align-items:center;flex-wrap:wrap;border:1px dashed var(--line);border-radius:12px;padding:10px}
+.up input{border:0;padding:0;min-height:0;background:none;flex:1 1 200px}
+.up img{width:64px;height:48px;object-fit:cover;border-radius:6px}
+.up span{font-size:14px;color:var(--mut)}
+.up span.has{color:var(--ok);font-weight:600}
+.chk{display:flex;gap:10px;align-items:flex-start;font-weight:400;font-size:16px;margin:14px 0 0}
+.chk input{width:22px;height:22px;min-height:0;flex:none;margin-top:2px;accent-color:var(--red)}
+.nav{display:flex;gap:10px;margin-top:20px}.nav button{flex:1}
+.nav .primary{margin:0}
+.why{font-size:15px}.why h3{margin:0 0 6px;font-size:17px}
+.chks{list-style:none;padding:0;margin:10px 0 0;display:grid;gap:8px;font-size:15px}
+.chks li{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line);padding-bottom:6px}
+.chks b{white-space:nowrap}.chks .y{color:var(--ok)}.chks .n{color:var(--red2)}
+.st{font-size:28px;font-weight:800;line-height:1.1;margin:0 0 8px}
+</style>
+</head>
+<body>
+<header>
+ <div class="top">
+  <div class="hero">
+   <svg class="box" viewBox="0 0 120 84" aria-hidden="true">
+    <ellipse cx="60" cy="78" rx="52" ry="5" fill="#000" opacity=".18"/>
+    <path d="M14 26 60 14 106 26 106 70 60 80 14 70Z" fill="#c8955a"/>
+    <path d="M60 30 106 26 106 70 60 80Z" fill="#a8743d"/>
+    <path d="M14 26 60 30 106 26 60 14Z" fill="#e2b47c"/>
+    <path d="M36 20 82 32 82 44 74 42 74 30 30 22Z" fill="#fff" opacity=".85"/>
+    <path d="M20 50h28v12H20z" fill="#fff" opacity=".9"/>
+    <path d="M23 54h18M23 58h12" stroke="#c42a12" stroke-width="2"/>
+   </svg>
+   <div>
+    <h1>Αυθημερόν</h1>
+    <p class="sub">Το δέμα σου φεύγει σήμερα, με αυτοκίνητο. Εσύ ορίζεις διαδρομή, ώρα και αμοιβή, ο οδηγός αποδέχεται.</p>
+   </div>
+  </div>
+ </div>
+ <div class="top"><div class="tabs" role="tablist">
+  <button role="tab" id="t-m" aria-selected="true">Έμπορος</button>
+  <button role="tab" id="t-d" aria-selected="false">Οδηγός</button>
+  <button role="tab" id="t-v" aria-selected="false">Επαλήθευση</button>
+ </div></div>
+</header>
+
+<main>
+ <div id="ban"></div>
+ <section id="v-m" class="grid">
+  <form class="panel" id="f">
+   <h2>Νέα αποστολή</h2>
+   <div class="row">
+    <div><label for="from">Παραλαβή από</label><input id="from" list="areas" required placeholder="π.χ. Καλλιθέα"></div>
+    <div><label for="to">Παράδοση σε</label><input id="to" list="areas" required placeholder="π.χ. Μαρούσι"></div>
+   </div>
+   <label for="addr">Σημείο παραλαβής / διεύθυνση</label>
+   <input id="addr" placeholder="π.χ. Θησέως 120 ή μεταφορική εταιρεία">
+   <div class="row">
+    <div><label for="dl">Παράδοση έως</label><input id="dl" type="time" required value="15:00"></div>
+    <div><label for="size">Μέγεθος</label>
+     <select id="size"><option value="S">Μικρό (φάκελος, κουτάκι)</option><option value="M" selected>Κούτα μέχρι 20 κιλά</option><option value="L">Μεγάλη κούτα / 2-3 κούτες</option><option value="XL">Πολλά κιβώτια (γεμίζει πορτμπαγκάζ)</option></select></div>
+   </div>
+   <div class="row">
+    <div><label for="pay">Αμοιβή (€)</label><input id="pay" type="number" min="5" step="1" required></div>
+    <div><label for="phone">Τηλ. επικοινωνίας</label><input id="phone" type="tel" placeholder="69…"></div>
+   </div>
+   <label for="notes">Σημειώσεις για τον οδηγό</label>
+   <textarea id="notes" rows="2" placeholder="π.χ. ρωτήστε για το δέμα με όνομα Παπαδόπουλος"></textarea>
+   <div class="est" id="est">Συμπλήρωσε διαδρομή για πρόταση τιμής.</div>
+   <button class="primary" type="submit">Δημοσίευση προσφοράς</button>
+  </form>
+  <div>
+   <h2>Οι αποστολές μου</h2>
+   <div class="list" id="mine"></div>
+   <p class="note">Τα δεδομένα είναι δείγμα και μένουν μόνο σε αυτόν τον browser.</p>
+  </div>
+ </section>
+
+ <section id="v-d" hidden>
+  <div class="sum" id="sum"></div>
+  <div class="grid">
+   <div><h2>Διαθέσιμες προσφορές</h2><div class="list" id="open"></div></div>
+   <div><h2>Οι κούρσες μου</h2><div class="list" id="runs"></div></div>
+  </div>
+ </section>
+
+ <section id="v-v" hidden>
+  <div class="seg" role="group" aria-label="Λογαριασμός">
+   <button type="button" id="vw-m" data-vw="m">Έμπορος</button>
+   <button type="button" id="vw-d" data-vw="d">Οδηγός</button>
+  </div>
+  <div class="g2">
+   <div class="panel" id="vl"></div>
+   <div class="panel why" id="vr"></div>
+  </div>
+ </section>
+</main>
+<datalist id="areas"></datalist>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const A={"Αθήνα (Κέντρο)":[37.984,23.728],"Καλλιθέα":[37.955,23.702],"Μαρούσι":[38.05,23.806],"Ασπρόπυργος":[38.061,23.589],"Πειραιάς":[37.942,23.646],"Γλυφάδα":[37.862,23.754],"Περιστέρι":[38.013,23.69],"Χαλάνδρι":[38.021,23.8],"Κηφισιά":[38.074,23.811],"Μεταμόρφωση":[38.063,23.759],"Νέα Σμύρνη":[37.946,23.714],"Αιγάλεω":[37.993,23.679],"Μοσχάτο":[37.951,23.68],"Ρέντης":[37.962,23.67],"Ελληνικό":[37.893,23.747],"Κορωπί":[37.899,23.873],"Μαγούλα":[38.08,23.523],"Χολαργός":[38.002,23.799],"Νέα Ιωνία":[38.036,23.757],"Μενίδι":[38.08,23.733],"Παλλήνη":[38.004,23.878],"Ελευσίνα":[38.041,23.542]};
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const SZ={S:['Μικρό',.8],M:['Κούτα',1],L:['Μεγάλη',1.35],XL:['Πολλά κιβώτια',1.8]};
+const FEE=.15;
+$('areas').innerHTML=Object.keys(A).map(a=>`<option value="${a}">`).join('');
+
+const km=(a,b)=>{const p=A[a],q=A[b];if(!p||!q)return null;const r=Math.PI/180,dl=(q[0]-p[0])*r,dn=(q[1]-p[1])*r,h=Math.sin(dl/2)**2+Math.cos(p[0]*r)*Math.cos(q[0]*r)*Math.sin(dn/2)**2;return Math.max(3,Math.round(12742*Math.asin(Math.sqrt(h))*1.35))};
+const suggest=(k,s)=>Math.round((6+k*.9)*SZ[s][1]);
+const hm=t=>{const[h,m]=t.split(':').map(Number);const d=new Date();d.setHours(h,m,0,0);return d};
+const left=t=>{const m=Math.round((hm(t)-new Date())/6e4);if(m<0)return'έληξε';return m<60?`σε ${m}λ`:`σε ${Math.floor(m/60)}ώ ${m%60}λ`};
+const plus=h=>{const d=new Date(Date.now()+h*36e5);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()<30?0:30).padStart(2,'0')};
+
+const seed=()=>[
+ {id:1,from:'Ρέντης',addr:'Μεταφορική Ερμής Ρόδου, Π. Ράλλη',to:'Ασπρόπυργος',dl:plus(3),size:'M',pay:20,notes:'Μία κούτα, ρωτήστε στο γκισέ',st:'open',mine:true},
+ {id:2,from:'Καλλιθέα',addr:'Θησέως 120',to:'Μαρούσι',dl:plus(4),size:'M',pay:15,notes:'',st:'accepted',mine:true,drv:true},
+ {id:3,from:'Περιστέρι',addr:'Αποθήκη, Θηβών 210',to:'Γλυφάδα',dl:plus(5),size:'L',pay:28,notes:'Δύο κούτες ρούχα',st:'open'},
+ {id:4,from:'Πειραιάς',addr:'Λιμάνι, Πύλη Ε2',to:'Κηφισιά',dl:plus(2.5),size:'S',pay:16,notes:'Φάκελος εγγράφων, υπογραφή παραλήπτη',st:'open'},
+ {id:5,from:'Μεταμόρφωση',addr:'Κατάστημα χονδρικής',to:'Χαλάνδρι',dl:plus(1.5),size:'XL',pay:30,notes:'Θέλει άδειο πορτμπαγκάζ',st:'delivered',drv:true}];
+
+const DOY=['Α΄ Αθηνών','Δ΄ Αθηνών','ΙΓ΄ Αθηνών','Καλλιθέας','Αμαρουσίου','Πειραιά','Περιστερίου','Αιγάλεω','Γλυφάδας','Χαλανδρίου','Κηφισιάς','Αχαρνών','Ελευσίνας','Παλλήνης','ΚΕΦΟΔΕ Αττικής','Άλλη'];
+const AFM=x=>{if(!/^\d{9}$/.test(x))return false;let t=0;for(let i=0;i<8;i++)t+=+x[i]*2**(8-i);return t%11%10===+x[8]};
+const IBAN=x=>{x=x.replace(/\s/g,'').toUpperCase();if(!/^GR\d{25}$/.test(x))return false;let m=0;for(const c of(x.slice(4)+x.slice(0,4)).replace(/[A-Z]/g,c=>c.charCodeAt(0)-55))m=(m*10+ +c)%97;return m===1};
+const fut=x=>new Date(x+'T12:00')>new Date()||'Έχει λήξει. Ανέβασε έγγραφο σε ισχύ.';
+const CONTACT={t:'Επικοινωνία',f:[
+ {k:'name',l:'Ονοματεπώνυμο',req:1,ph:'όπως στην ταυτότητα'},
+ {k:'email',l:'Email',ty:'email',req:1,v:x=>/^\S+@\S+\.\S+$/.test(x)||'Μη έγκυρο email'},
+ {k:'phone',l:'Κινητό',ty:'tel',req:1,ph:'69xxxxxxxx',v:x=>/^69\d{8}$/.test(x.replace(/\s/g,''))||'10 ψηφία, ξεκινά από 69'},
+ {k:'code',l:'Κωδικός από SMS',ty:'otp',req:1,v:x=>x==='4821'||'Λάθος κωδικός'}]};
+const AFMF={k:'afm',l:'ΑΦΜ',req:1,ph:'9 ψηφία',v:x=>AFM(x.trim())||'Ο ΑΦΜ δεν είναι έγκυρος'};
+const DOYF={k:'doy',l:'ΔΟΥ',ty:'select',req:1,opts:DOY};
+const VS={
+m:[{...CONTACT,why:'Στο κινητό σού στέλνουμε ειδοποίηση όταν ο οδηγός αποδεχτεί, παραλάβει και παραδώσει το δέμα.'},
+ {t:'Επιχείρηση',why:'Η εφαρμογή είναι μόνο για επιχειρήσεις. Ο ΑΦΜ ελέγχεται αμέσως. Στην κανονική εφαρμογή η επωνυμία, η ΔΟΥ και η δραστηριότητα θα έρχονται αυτόματα από το μητρώο της ΑΑΔΕ, και οι αποδείξεις θα εκδίδονται σε αυτά τα στοιχεία.',f:[
+  AFMF,{k:'co',l:'Επωνυμία',req:1},DOYF,
+  {k:'addr',l:'Διεύθυνση καταστήματος ή αποθήκης',req:1,ph:'οδός, αριθμός'},
+  {k:'area',l:'Περιοχή',req:1,list:'areas'},
+  {k:'gemi',l:'Αριθμός ΓΕΜΗ'},
+  {k:'kind',l:'Τύπος επιχείρησης',ty:'select',req:1,opts:['Ηλεκτρονικό κατάστημα','Φυσικό κατάστημα','Χονδρική / αποθήκη','Άλλο']}]},
+ {t:'Πληρωμή',why:'Όταν ένας οδηγός αποδεχτεί την προσφορά, το ποσό δεσμεύεται στην κάρτα σου. Χρεώνεται μόνο όταν παραδοθεί το δέμα. Αν ακυρωθεί, η δέσμευση αποδεσμεύεται.',f:[
+  {k:'card',l:'Κάρτα χρέωσης',ty:'pay',req:1}]},
+ {t:'Υποβολή',why:'Ο έλεγχος γίνεται συνήθως την ίδια μέρα. Θα λάβεις SMS μόλις εγκριθεί ο λογαριασμός.',f:[
+  {k:'terms',l:'Αποδέχομαι τους όρους χρήσης και την πολιτική απορρήτου',ty:'check',req:1},
+  {k:'goods',l:'Δεν θα στέλνω απαγορευμένα, επικίνδυνα ή εύφλεκτα αντικείμενα',ty:'check',req:1}]}],
+d:[{...CONTACT,why:'Στο κινητό σού έρχονται οι νέες προσφορές. Ο αριθμός σου δεν φαίνεται στον έμπορο, η κλήση γίνεται μέσω της εφαρμογής.'},
+ {t:'Ταυτότητα',why:'Συγκρίνουμε τη selfie με τη φωτογραφία της ταυτότητας. Ο έμπορος πρέπει να ξέρει ποιος παίρνει το δέμα του. Οι φωτογραφίες φυλάσσονται κρυπτογραφημένες και τις βλέπει μόνο ο ελεγκτής.',f:[
+  {k:'idf',l:'Ταυτότητα, μπροστά',ty:'file',req:1},
+  {k:'idb',l:'Ταυτότητα, πίσω',ty:'file',req:1},
+  {k:'selfie',l:'Selfie κρατώντας την ταυτότητα',ty:'file',req:1,cap:'user'},
+  {k:'dob',l:'Ημερομηνία γέννησης',ty:'date',req:1,v:x=>(Date.now()-new Date(x+'T12:00'))/315576e5>=18||'Πρέπει να είσαι τουλάχιστον 18'}]},
+ {t:'Όχημα',why:'Ελέγχουμε ότι το δίπλωμα και η ασφάλεια ισχύουν. Θα σου στείλουμε υπενθύμιση 30 μέρες πριν λήξουν. Αν λήξουν, ο λογαριασμός παγώνει μέχρι να ανεβάσεις νέα.',f:[
+  {k:'lic',l:'Δίπλωμα οδήγησης',ty:'file',req:1},
+  {k:'licx',l:'Λήξη διπλώματος',ty:'date',req:1,v:fut},
+  {k:'make',l:'Μάρκα και μοντέλο',req:1,ph:'π.χ. Toyota Yaris'},
+  {k:'plate',l:'Πινακίδα',req:1,ph:'π.χ. ΙΚΥ 1234',v:x=>/^[A-ZΑ-Ω]{3}[\s-]?\d{3,4}$/i.test(x.trim())||'Μορφή: 3 γράμματα και 4 ψηφία'},
+  {k:'reg',l:'Άδεια κυκλοφορίας',ty:'file',req:1},
+  {k:'ins',l:'Ασφαλιστήριο συμβόλαιο',ty:'file',req:1},
+  {k:'insx',l:'Λήξη ασφάλειας',ty:'date',req:1,v:fut},
+  {k:'trunk',l:'Τι χωράει',ty:'select',req:1,opts:['Μέχρι 3 κούτες (μικρό αυτοκίνητο)','Μέχρι 8 κούτες (μεσαίο / station wagon)','Πολλά κιβώτια (SUV, van)']}]},
+ {t:'Πληρωμές',why:'Τα χρήματα από κάθε παράδοση πηγαίνουν στο IBAN σου. Ο ΑΦΜ χρειάζεται γιατί η αμοιβή σου τιμολογείται. Το IBAN δεν αποθηκεύεται σε αυτό το δείγμα.',f:[
+  AFMF,DOYF,
+  {k:'iban',l:'IBAN',req:1,ph:'GR…',sec:1,v:x=>IBAN(x)||'Μη έγκυρο ελληνικό IBAN (GR και 25 ψηφία)'},
+  {k:'holder',l:'Δικαιούχος λογαριασμού',req:1},
+  {k:'crim',l:'Απόσπασμα ποινικού μητρώου',ty:'file'}]},
+ {t:'Υποβολή',why:'Ο έλεγχος γίνεται συνήθως μέσα σε 24 ώρες. Μόλις εγκριθείς, βλέπεις τις προσφορές και μπορείς να τις αποδεχτείς.',f:[
+  {k:'terms',l:'Αποδέχομαι τους όρους συνεργασίας και την πολιτική απορρήτου',ty:'check',req:1},
+  {k:'own',l:'Δηλώνω ότι τα έγγραφα είναι δικά μου και σε ισχύ',ty:'check',req:1},
+  {k:'loc',l:'Συμφωνώ να φαίνεται η θέση μου στον έμπορο μόνο όσο κάνω μια κούρσα',ty:'check',req:1}]}]};
+const mem={};
+const hot=window.claude?.hot;
+let S;
+const save=()=>{try{localStorage.setItem('afth1',JSON.stringify(S))}catch(e){}};
+const flash=t=>{const e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(flash.t);flash.t=setTimeout(()=>e.classList.remove('show'),2200)};
+const STEPS=['Ανοιχτή','Αποδεκτή','Παραλήφθηκε','Παραδόθηκε'],IDX={open:0,accepted:1,picked:2,delivered:3};
+
+const card=(j,who)=>{
+ const k=km(j.from,j.to),net=(j.pay*(1-FEE)).toFixed(2).replace('.',','),lf=left(j.dl),urg=/^σε \d+λ$|έληξε/.test(lf)||(/^σε 1ώ/.test(lf));
+ let acts='';
+ if(who==='d'&&j.st==='open')acts=`<div class="acts"><button class="ghost" data-a="rej" data-id="${j.id}">Όχι, ευχαριστώ</button><button class="okb" data-a="acc" data-id="${j.id}">Αποδοχή</button></div>`;
+ if(who==='d'&&j.st==='accepted')acts=`<div class="acts"><button class="ghost" data-a="drop" data-id="${j.id}">Ακύρωση</button><button class="okb" data-a="pick" data-id="${j.id}">Παρέλαβα το δέμα</button></div>`;
+ if(who==='d'&&j.st==='picked')acts=`<div class="acts"><button class="okb" data-a="done" data-id="${j.id}">Παραδόθηκε</button></div>`;
+ if(who==='m'&&j.st==='open')acts=`<div class="acts"><button class="ghost" data-a="up" data-id="${j.id}">+3 € για γρηγορότερη αποδοχή</button><button class="ghost" data-a="del" data-id="${j.id}">Διαγραφή</button></div>`;
+ const steps=who==='m'||j.st!=='open'?`<div class="steps">${STEPS.map((s,i)=>`<span class="${i<=IDX[j.st]?'on':''}">${s}</span>`).join('')}</div>`:'';
+ return `<article class="job"><div class="jh"><div class="route">${esc(j.from)} → ${esc(j.to)}<small>${esc(j.addr||'')}</small></div>
+ <div class="price">${esc(j.pay)} €${who==='d'?`<small>καθαρά ${net} €</small>`:''}</div></div>
+ <div class="meta"><span>Έως <b>${esc(j.dl)}</b> <span class="${urg&&j.st!=='delivered'?'urgent':''}">(${j.st==='delivered'?'ολοκληρώθηκε':lf})</span></span><span>${esc(SZ[j.size][0])}</span>${k?`<span>~${k} χλμ</span>`:''}${who==='m'&&j.st!=='open'?'<span>Οδηγός: <b>Νίκος Κ.</b>, Toyota Yaris</span>':''}</div>
+ ${j.notes?`<div class="meta">${esc(j.notes)}</div>`:''}${steps}${acts}</article>`};
+
+const render=()=>{
+ const R=S.role;['m','d','v'].forEach(x=>{$('v-'+x).hidden=R!==x;$('t-'+x).setAttribute('aria-selected',R===x)});
+ const V=S.ver[R];
+ $('ban').innerHTML=!V||V.st==='approved'?'':`<div class="ban"><span>${V.st==='pending'?'Τα στοιχεία σου ελέγχονται. Θα ειδοποιηθείς με SMS.':R==='d'?'Ο λογαριασμός οδηγού δεν έχει επαληθευτεί. Βλέπεις τις προσφορές, αλλά δεν μπορείς να τις αποδεχτείς.':'Ο λογαριασμός σου δεν έχει επαληθευτεί. Δεν μπορείς να δημοσιεύσεις αποστολές.'}</span><button type="button" data-go="${R}">${V.st==='pending'?'Δες την κατάσταση':'Επαλήθευση τώρα'}</button></div>`;
+ if(R==='v')rv();
+ const mine=S.jobs.filter(j=>j.mine).sort((a,b)=>b.id-a.id);
+ $('mine').innerHTML=mine.length?mine.map(j=>card(j,'m')).join(''):'<div class="empty">Δεν έχεις αποστολές ακόμη.</div>';
+ const open=S.jobs.filter(j=>j.st==='open'&&!S.rej.includes(j.id)).sort((a,b)=>hm(a.dl)-hm(b.dl));
+ $('open').innerHTML=open.length?open.map(j=>card(j,'d')).join(''):'<div class="empty">Καμία νέα προσφορά αυτή τη στιγμή.</div>';
+ const runs=S.jobs.filter(j=>j.drv).sort((a,b)=>IDX[a.st]-IDX[b.st]);
+ $('runs').innerHTML=runs.length?runs.map(j=>card(j,'d')).join(''):'<div class="empty">Αποδέξου μια προσφορά για να ξεκινήσεις.</div>';
+ const done=runs.filter(j=>j.st==='delivered'),earn=done.reduce((s,j)=>s+j.pay*(1-FEE),0);
+ $('sum').innerHTML=`<div><b>${earn.toFixed(2).replace('.',',')} €</b>κέρδη σήμερα</div><div><b>${done.length}</b>παραδόσεις</div><div><b>${runs.length-done.length}</b>σε εξέλιξη</div><div><b>${open.length}</b>νέες προσφορές</div>`;
+ est();save();
+};
+
+const F=['from','to','addr','dl','size','pay','phone','notes'];
+const est=()=>{const k=km($('from').value,$('to').value),s=$('size').value;
+ if(!k){$('est').textContent='Διάλεξε περιοχές από τη λίστα για πρόταση τιμής.';return}
+ const p=suggest(k,s);$('est').innerHTML=`Απόσταση ~<b>${k} χλμ</b>. Προτεινόμενη αμοιβή <b>${p} €</b>. Ο οδηγός κρατά το ${100-FEE*100}%, η πλατφόρμα το ${FEE*100}%.`;
+ if(!$('pay').dataset.t)$('pay').value=p};
+
+const start=d=>{
+ let ls=null;try{ls=JSON.parse(localStorage.getItem('afth1'))}catch(e){}
+ S=d?.jobs?d:ls?.jobs?ls:{role:'m',jobs:seed(),rej:[],draft:{}};S.rej=S.rej||[];
+ S.ver=S.ver||{m:{st:'approved',step:0,d:{}},d:{st:'none',step:0,d:{}}};S.vw=S.vw||'d';
+ $('dl').value=plus(3);
+ if(S.draft)F.forEach(f=>{if(S.draft[f]!=null)$(f).value=S.draft[f]});
+ if(S.draft?.payT)$('pay').dataset.t=1;
+ render();
+};
+hot?.snapshot(()=>S);
+hot?.ready?hot.ready(start):start(hot?.data);
+
+$('t-m').onclick=()=>{S.role='m';render()};
+$('t-d').onclick=()=>{S.role='d';render()};
+$('t-v').onclick=()=>{S.role='v';render()};
+
+const val=(w,f)=>f.sec?(mem[w+f.k]??''):(S.ver[w].d[f.k]??'');
+const fld=(w,f)=>{const v=val(w,f),id='v_'+f.k,opt=f.req||f.ty==='check'?'':' <span class="opt">(προαιρετικό)</span>',lb=`<label for="${id}">${esc(f.l)}${opt}</label>`;let h;
+ if(f.ty==='file'){const u=mem[w+f.k+'_u'];h=lb+`<div class="up">${u?`<img src="${u}" alt="">`:''}<input type="file" id="${id}" accept="image/*,application/pdf"${f.cap?` capture="${f.cap}"`:''}><span class="${v?'has':''}">${v?'Ανέβηκε: '+esc(v):'Φωτογραφία ή PDF'}</span></div>`}
+ else if(f.ty==='select')h=lb+`<select id="${id}"><option value="">Επίλεξε…</option>${f.opts.map(o=>`<option${o===v?' selected':''}>${esc(o)}</option>`).join('')}</select>`;
+ else if(f.ty==='check')h=`<label class="chk"><input type="checkbox" id="${id}"${v?' checked':''}><span>${esc(f.l)}</span></label>`;
+ else if(f.ty==='otp')h=lb+`<div class="inl"><input id="${id}" inputmode="numeric" maxlength="4" autocomplete="one-time-code" value="${esc(v)}"><button type="button" class="ghost" data-sms>${S.ver[w].sms?'Ξανά':'Αποστολή SMS'}</button></div>${S.ver[w].sms?'<p class="note">Στάλθηκε SMS στο κινητό σου. Στο δείγμα ο κωδικός είναι 4821.</p>':''}`;
+ else if(f.ty==='pay')h=lb+`<div class="inl"><input id="${id}" readonly value="${esc(v)}" placeholder="Δεν έχει συνδεθεί κάρτα"><button type="button" class="ghost" data-card>${v?'Αλλαγή':'Σύνδεση κάρτας'}</button></div><p class="note">Τα στοιχεία της κάρτας τα γράφεις μόνο στη σελίδα της Viva Wallet ή του Stripe. Η εφαρμογή δεν τα βλέπει ποτέ.</p>`;
+ else h=lb+`<input id="${id}" type="${f.ty||'text'}"${f.list?` list="${f.list}"`:''}${f.ph?` placeholder="${esc(f.ph)}"`:''} value="${esc(v)}"${f.sec?' autocomplete="off"':''}>`;
+ return h+`<div class="err" id="e_${f.k}"></div>`};
+const rv=()=>{const w=S.vw,V=S.ver[w],steps=VS[w],n=steps.length,st=steps[Math.min(V.step,n-1)],who=w==='d'?'οδηγού':'εμπόρου';
+ $('vw-m').setAttribute('aria-pressed',w==='m');$('vw-d').setAttribute('aria-pressed',w==='d');
+ if(V.st==='none'){
+  $('vl').innerHTML=`<h2>Επαλήθευση ${who}</h2><ol class="stepper">${steps.map((s,i)=>`<li class="${i<V.step?'dn':i===V.step?'cur':''}">${i+1}. ${s.t}</li>`).join('')}</ol>
+  <form id="vf" novalidate>${st.f.map(f=>fld(w,f)).join('')}<div class="nav">${V.step?'<button type="button" class="ghost" data-back>Πίσω</button>':''}<button class="primary">${V.step===n-1?'Υποβολή για έλεγχο':'Συνέχεια'}</button></div></form>`;
+  $('vr').innerHTML=`<h3>Γιατί το ζητάμε</h3><p>${st.why}</p><p class="note">Βήμα ${V.step+1} από ${n}. Ό,τι γράφεις κρατιέται αν κλείσεις τη σελίδα, εκτός από το IBAN και τις φωτογραφίες.</p>`;return}
+ const all=steps.flatMap(s=>s.f).filter(f=>f.ty!=='check'&&f.ty!=='otp');
+ const rows=all.map(f=>{const v=val(w,f);let ok=!!v,t=ok?'ελέγχθηκε':f.req?'λείπει':'δεν δόθηκε';if(ok&&f.ty==='file')t='ανέβηκε';if(ok&&f.v&&f.v(v)!==true){ok=false;t='λάθος'}return `<li><span>${esc(f.l)}</span><b class="${ok?'y':f.req?'n':''}">${t}</b></li>`}).join('');
+ if(V.st==='pending')$('vl').innerHTML=`<p class="st">Υπό έλεγχο</p><p>Υποβλήθηκε ${esc(V.at||'')}. Ο έλεγχος γίνεται συνήθως μέσα σε 24 ώρες και θα λάβεις SMS με το αποτέλεσμα.</p><ul class="chks">${rows}</ul>`;
+ if(V.st==='approved')$('vl').innerHTML=`<p class="st" style="color:var(--ok)">Επαληθευμένος λογαριασμός</p><p>${w==='d'?'Μπορείς να αποδέχεσαι κούρσες.':'Μπορείς να δημοσιεύεις αποστολές.'}</p><div class="nav"><button type="button" class="primary" data-go2="${w}">${w==='d'?'Δες τις προσφορές':'Νέα αποστολή'}</button></div>`;
+ if(V.st==='rejected')$('vl').innerHTML=`<p class="st" style="color:var(--red2)">Χρειάζεται διόρθωση</p><p>${esc(V.why)}</p><div class="nav"><button type="button" class="primary" data-fix>Διόρθωση στοιχείων</button></div>`;
+ $('vr').innerHTML=V.st==='pending'?`<h3>Πίνακας ελεγκτή</h3><p>Αυτό το βλέπει μόνο η ομάδα σου. Στο δείγμα μπορείς να αποφασίσεις εσύ.</p><label for="rsn">Λόγος απόρριψης</label><select id="rsn"><option>Η φωτογραφία της ταυτότητας δεν διαβάζεται</option><option>Η selfie δεν ταιριάζει με την ταυτότητα</option><option>Η ασφάλεια του οχήματος έχει λήξει</option><option>Τα στοιχεία της επιχείρησης δεν ταιριάζουν με τον ΑΦΜ</option></select><div class="nav"><button type="button" class="ghost" data-rej>Απόρριψη</button><button type="button" class="okb" data-ok>Έγκριση</button></div>`
+ :`<h3>Κατάσταση</h3><p>${V.st==='approved'?'Ο λογαριασμός ελέγχθηκε και εγκρίθηκε.':'Διόρθωσε το στοιχείο και υπέβαλέ το ξανά.'}</p><button type="button" class="ghost" data-reset>Ξεκίνα την επαλήθευση από την αρχή (δείγμα)</button>`};
+const vf=k=>VS[S.vw].flatMap(s=>s.f).find(f=>f.k===k);
+$('v-v').addEventListener('input',e=>{const id=e.target.id;if(!id.startsWith('v_'))return;const w=S.vw,f=vf(id.slice(2));if(!f)return;
+ if(f.ty==='file'){const fl=e.target.files[0];if(!fl)return;if(mem[w+f.k+'_u'])URL.revokeObjectURL(mem[w+f.k+'_u']);mem[w+f.k+'_u']=fl.type.startsWith('image/')?URL.createObjectURL(fl):'';S.ver[w].d[f.k]=fl.name;rv();save();return}
+ const v=e.target.type==='checkbox'?e.target.checked:e.target.value;if(f.sec)mem[w+f.k]=v;else S.ver[w].d[f.k]=v;$('e_'+f.k).textContent='';save()});
+$('v-v').addEventListener('change',e=>{if(e.target.tagName==='SELECT'&&e.target.id.startsWith('v_'))S.ver[S.vw].d[e.target.id.slice(2)]=e.target.value,save()});
+$('v-v').addEventListener('submit',e=>{e.preventDefault();const w=S.vw,V=S.ver[w],st=VS[w][V.step];let bad=null;
+ st.f.forEach(f=>{const v=val(w,f);let m='';if(f.req&&!v)m=f.ty==='check'?'Απαιτείται':f.ty==='file'?'Ανέβασε φωτογραφία':'Υποχρεωτικό';else if(v&&f.v){const r=f.v(typeof v==='string'?v.trim():v);if(r!==true)m=r}
+  $('e_'+f.k).textContent=m;if(m&&!bad)bad=f.k});
+ if(bad){$('v_'+bad)?.focus();return}
+ if(V.step<VS[w].length-1)V.step++;else{V.st='pending';const d=new Date();V.at=`σήμερα ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;flash('Τα στοιχεία στάλθηκαν για έλεγχο')}
+ render();scrollTo({top:0})});
+$('v-v').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const w=S.vw,V=S.ver[w];
+ if(t.dataset.vw){S.vw=t.dataset.vw;render();return}
+ if(t.hasAttribute('data-back')){V.step--;render()}
+ if(t.hasAttribute('data-sms')){V.sms=1;render();flash('Στάλθηκε κωδικός')}
+ if(t.hasAttribute('data-card')){V.d.card='Visa •••• 4242, λήγει 08/29 (δείγμα)';render();flash('Η κάρτα συνδέθηκε')}
+ if(t.hasAttribute('data-ok')){V.st='approved';render();flash('Ο λογαριασμός εγκρίθηκε')}
+ if(t.hasAttribute('data-rej')){V.st='rejected';V.why=$('rsn').value;render()}
+ if(t.hasAttribute('data-fix')){V.st='none';V.step=0;render()}
+ if(t.hasAttribute('data-reset')){S.ver[w]={st:'none',step:0,d:{}};Object.keys(mem).filter(k=>k.startsWith(w)).forEach(k=>delete mem[k]);render()}
+ if(t.dataset.go2){S.role=t.dataset.go2;render()}});
+document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g){S.vw=g.dataset.go;S.role='v';render();scrollTo({top:0})}});
+$('f').addEventListener('input',e=>{if(e.target.id==='pay')$('pay').dataset.t=1;S.draft=Object.fromEntries(F.map(f=>[f,$(f).value]));S.draft.payT=!!$('pay').dataset.t;if(e.target.id!=='pay')est();save()});
+$('f').addEventListener('submit',e=>{e.preventDefault();
+ if(S.ver.m.st!=='approved'){flash('Πρώτα ολοκλήρωσε την επαλήθευση εμπόρου');S.vw='m';S.role='v';render();return}
+ if(!$('from').value||!$('to').value){flash('Συμπλήρωσε παραλαβή και παράδοση');return}
+ const id=Math.max(0,...S.jobs.map(j=>j.id))+1;
+ S.jobs.push({id,from:$('from').value.trim(),to:$('to').value.trim(),addr:$('addr').value.trim(),dl:$('dl').value,size:$('size').value,pay:+$('pay').value,notes:$('notes').value.trim(),st:'open',mine:true});
+ $('f').reset();$('dl').value=plus(3);delete $('pay').dataset.t;S.draft={};render();flash('Η προσφορά δημοσιεύτηκε. Οι οδηγοί τη βλέπουν τώρα.')});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const j=S.jobs.find(x=>x.id==b.dataset.id);if(!j)return;
+ const a=b.dataset.a;
+ if(a==='acc'&&S.ver.d.st!=='approved'){flash('Πρώτα ολοκλήρωσε την επαλήθευση οδηγού');S.vw='d';S.role='v';render();return}
+ if(a==='acc'){j.st='accepted';j.drv=true;flash(`Ανέλαβες ${j.from} → ${j.to}`)}
+ if(a==='rej'){S.rej.push(j.id);flash('Η προσφορά κρύφτηκε')}
+ if(a==='drop'){j.st='open';j.drv=false;flash('Η κούρσα επέστρεψε στις προσφορές')}
+ if(a==='pick'){j.st='picked'}
+ if(a==='done'){j.st='delivered';flash(`+${(j.pay*(1-FEE)).toFixed(2).replace('.',',')} €`)}
+ if(a==='up'){j.pay+=3;S.rej=S.rej.filter(x=>x!==j.id);flash(`Νέα αμοιβή ${j.pay} €`)}
+ if(a==='del'){S.jobs=S.jobs.filter(x=>x!==j)}
+ render()});
+}
+</script>
+</body>
+</html>

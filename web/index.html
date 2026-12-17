@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Αυθημερόν</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Commissioner:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+ <div class="top">
+  <div class="hero">
+   <svg class="box" viewBox="0 0 120 84" aria-hidden="true">
+    <ellipse cx="60" cy="78" rx="52" ry="5" fill="#000" opacity=".18"/>
+    <path d="M14 26 60 14 106 26 106 70 60 80 14 70Z" fill="#c8955a"/>
+    <path d="M60 30 106 26 106 70 60 80Z" fill="#a8743d"/>
+    <path d="M14 26 60 30 106 26 60 14Z" fill="#e2b47c"/>
+    <path d="M36 20 82 32 82 44 74 42 74 30 30 22Z" fill="#fff" opacity=".85"/>
+    <path d="M20 50h28v12H20z" fill="#fff" opacity=".9"/>
+    <path d="M23 54h18M23 58h12" stroke="#c42a12" stroke-width="2"/>
+   </svg>
+   <div>
+    <h1>Αυθημερόν</h1>
+    <p class="sub" id="who">Αυθημερόν παραδόσεις με αυτοκίνητο για επιχειρήσεις στην Αττική.</p>
+   </div>
+  </div>
+  <button type="button" id="out" class="hbtn" hidden>Αποσύνδεση</button>
+ </div>
+</header>
+
+<main id="app"><p class="note">Φόρτωση…</p></main>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="vendor/supabase.js"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
