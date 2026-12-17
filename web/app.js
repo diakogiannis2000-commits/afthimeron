@@ -272,7 +272,7 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
 
 // ---------- Πίνακας ελεγκτή ----------
 async function adminView() {
-  app.innerHTML = `<div class="seg" role="group" style="max-width:680px">${[['pending','Υπό έλεγχο'],['approved','Εγκεκριμένοι'],['rejected','Για διόρθωση'],['jobs','Αποστολές']].map(([k, t]) => `<button type="button" data-f="${k}" aria-pressed="${k === adminFilter}">${t}</button>`).join('')}</div><div id="al" class="list"><p class="note">Φόρτωση…</p></div>`;
+  app.innerHTML = `<div class="seg tabs4" role="group" aria-label="Λίστες ελεγκτή">${[['pending','Υπό έλεγχο'],['approved','Εγκεκριμένοι'],['rejected','Για διόρθωση'],['jobs','Αποστολές']].map(([k, t]) => `<button type="button" data-f="${k}" aria-pressed="${k === adminFilter}">${t}</button>`).join('')}</div><div id="al" class="list"><p class="note">Φόρτωση…</p></div>`;
   app.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { adminFilter = b.dataset.f; adminView(); });
   if (adminFilter === 'jobs') return adminJobs();
   const q = t => sb.from(t).select(`*, profile:profiles!${t}_user_id_fkey(full_name,phone,email)`).eq('status', adminFilter).order('submitted_at', {ascending: true});
