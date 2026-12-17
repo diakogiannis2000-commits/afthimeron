@@ -374,6 +374,7 @@ async function loadJobs() {
   const [j, c, r] = await Promise.all([q, sb.rpc('job_contacts'), drv ? sb.from('job_rejections').select('job_id') : Promise.resolve({data: []})]);
   if (j.error || c.error || r.error) throw (j.error || c.error || r.error);
   jobs = j.data; contacts = Object.fromEntries(c.data.map(x => [x.job_id, x])); rejected = new Set(r.data.map(x => x.job_id));
+  if (!drv) await loadLocs();
   await sign(jobs.flatMap(x => drv ? (x.driver_id === user.id ? [x.invoice_path] : []) : [x.pickup_photo_path, x.proof_photo_path, x.no_invoice_photo_path]));
 }
 
@@ -382,13 +383,125 @@ async function workView() {
   if (profile.role === 'merchant') merchantView(); else driverView();
   if (!chan) chan = sb.channel('jobs-' + user.id)
     .on('postgres_changes', {event: '*', schema: 'public', table: 'jobs'}, () => { clearTimeout(reloadT); reloadT = setTimeout(refresh, 400); })
+    .on('postgres_changes', {event: '*', schema: 'public', table: 'driver_locations'}, onLoc)
     .subscribe();
 }
 async function refresh() {
   if (!$('jl') && !$('offers')) return;
   try { await loadJobs(); } catch (e) { return; }
-  if (profile.role === 'merchant') $('jl').innerHTML = merchantList(); else driverLists();
+  if (profile.role === 'merchant') { const keep = Object.fromEntries(Object.keys(maps).map(id => [id, $('map_' + id)])); $('jl').innerHTML = merchantList();
+    Object.entries(keep).forEach(([id, el]) => { const n = $('map_' + id); if (el && n) { n.replaceWith(el); maps[id].map.invalidateSize(); } }); drawMaps(); }
+  else driverLists();
 }
+
+// ----- Ζωντανή θέση: ο οδηγός στέλνει -----
+let watchId = null, lastSent = 0, lastPos = null, wake = null, trackJob = null, trackState = '';
+const activeRun = () => jobs.filter(j => j.driver_id === user.id && ['accepted', 'picked_up'].includes(j.status))
+  .sort((a, b) => (b.status === 'picked_up') - (a.status === 'picked_up') || new Date(a.deadline) - new Date(b.deadline))[0];
+function syncTracking() {
+  const act = profile?.role === 'driver' ? activeRun() : null;
+  if (act) { trackJob = act.id; if (watchId === null) startTrack(); }
+  else stopTrack();
+  trackBar();
+}
+function startTrack() {
+  if (!navigator.geolocation) { trackState = 'nogeo'; return; }
+  trackState = 'wait';
+  watchId = navigator.geolocation.watchPosition(
+    p => { lastPos = p; if (trackState !== 'ok') { trackState = 'ok'; trackBar(); } send(); },
+    e => { trackState = e.code === 1 ? 'denied' : 'error'; trackBar(); },
+    {enableHighAccuracy: true, maximumAge: 5000, timeout: 30000});
+  keepAwake();
+}
+function stopTrack() {
+  if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+  watchId = null; trackJob = null; lastPos = null; trackState = '';
+  if (wake) { wake.release().catch(() => {}); wake = null; }
+}
+async function keepAwake() { try { if (navigator.wakeLock && !wake) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => wake = null); } } catch (e) {} }
+async function send(force) {
+  if (!lastPos || !trackJob) return;
+  const now = Date.now(); if (!force && now - lastSent < 8000) return; lastSent = now;
+  const c = lastPos.coords;
+  const r = await sb.from('driver_locations').upsert({driver_id: user.id, job_id: trackJob, lat: c.latitude, lng: c.longitude,
+    heading: Number.isFinite(c.heading) ? c.heading : null, speed_kmh: Number.isFinite(c.speed) ? c.speed * 3.6 : null}, {onConflict: 'driver_id'});
+  if (r.error) { trackState = 'error'; trackBar(); }
+}
+function trackBar() {
+  const el = $('trk'); if (!el) return;
+  if (!trackJob) { el.innerHTML = ''; return; }
+  const m = {
+    ok: ['live', 'Ο έμπορος βλέπει τη θέση σου ζωντανά. Κράτα την εφαρμογή ανοιχτή όσο οδηγείς.'],
+    wait: ['', 'Περιμένω την τοποθεσία σου… Αν σε ρωτήσει το κινητό, πάτα «Να επιτρέπεται».'],
+    denied: ['bad', 'Η τοποθεσία είναι κλειστή για την εφαρμογή. Άνοιξέ την από τις ρυθμίσεις του κινητού (Safari ή Chrome → Τοποθεσία) για να βλέπει ο έμπορος πού είσαι.'],
+    error: ['bad', 'Δεν βρίσκω την τοποθεσία σου αυτή τη στιγμή. Θα ξαναδοκιμάσω μόνο του.'],
+    nogeo: ['bad', 'Αυτό το κινητό δεν δίνει τοποθεσία στην εφαρμογή.']}[trackState] || ['', ''];
+  el.innerHTML = `<div class="trk ${m[0]}"><span class="dot"></span><span>${m[1]}</span></div>`;
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && trackJob) { keepAwake(); send(true); } });
+
+// Πλοήγηση: ανοίγει τους χάρτες του κινητού
+const navLink = (addr, area) => `<a class="navb" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(addr + ', ' + area + ', Αττική')}" target="_blank" rel="noopener">Πλοήγηση</a>`;
+
+// ----- Ζωντανή θέση: ο έμπορος βλέπει -----
+let locs = {}, maps = {}, ageT = null;
+const carIcon = () => L.divIcon({className: 'car', html: '<span></span>', iconSize: [30, 30], iconAnchor: [15, 15]});
+const pinIcon = t => L.divIcon({className: 'pin', html: `<span>${t}</span>`, iconSize: [28, 28], iconAnchor: [14, 14]});
+const dist = (a, b) => { const r = Math.PI / 180, dl = (b[0] - a[0]) * r, dn = (b[1] - a[1]) * r, h = Math.sin(dl / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dn / 2) ** 2; return 12742 * Math.asin(Math.sqrt(h)); };
+async function loadLocs() {
+  const r = await sb.from('driver_locations').select('*');
+  locs = r.error ? {} : Object.fromEntries(r.data.map(x => [x.driver_id, x]));
+}
+const mapBox = j => ['accepted', 'picked_up'].includes(j.status) && j.driver_id
+  ? `<div class="map" id="map_${j.id}"></div><p class="note" id="mapn_${j.id}"></p>` : '';
+function drawMaps() {
+  if (typeof L === 'undefined') return;
+  Object.keys(maps).forEach(id => { if (!$('map_' + id)) { maps[id].map.remove(); delete maps[id]; } });
+  jobs.filter(j => $('map_' + j.id)).forEach(j => {
+    const el = $('map_' + j.id);
+    if (maps[j.id] && maps[j.id].el !== el) { maps[j.id].map.remove(); delete maps[j.id]; }
+    if (!maps[j.id]) {
+      const map = L.map(el, {zoomControl: true, attributionControl: true, scrollWheelZoom: false});
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '© OpenStreetMap'}).addTo(map);
+      const pts = [];
+      if (j.pickup_lat) { L.marker([j.pickup_lat, j.pickup_lng], {icon: pinIcon('Α')}).addTo(map).bindTooltip('Παραλαβή (περίπου): ' + j.pickup_area); pts.push([j.pickup_lat, j.pickup_lng]); }
+      if (j.dropoff_lat) { L.marker([j.dropoff_lat, j.dropoff_lng], {icon: pinIcon('Β')}).addTo(map).bindTooltip('Παράδοση (περίπου): ' + j.dropoff_area); pts.push([j.dropoff_lat, j.dropoff_lng]); }
+      if (pts.length) map.fitBounds(pts, {padding: [30, 30], maxZoom: 13}); else map.setView([37.98, 23.72], 11);
+      maps[j.id] = {map, el, car: null, job: j, follow: true};
+      map.on('dragstart zoomstart', e => { if (e.originalEvent || e.type === 'dragstart') maps[j.id].follow = false; });
+    }
+    maps[j.id].job = j;
+    placeCar(j.id);
+  });
+  clearInterval(ageT); ageT = setInterval(() => Object.keys(maps).forEach(note), 15000);
+}
+function placeCar(id) {
+  const m = maps[id]; if (!m) return;
+  const l = locs[m.job.driver_id];
+  if (l) {
+    const ll = [l.lat, l.lng];
+    if (!m.car) m.car = L.marker(ll, {icon: carIcon(), zIndexOffset: 1000}).addTo(m.map).bindTooltip('Ο οδηγός');
+    else m.car.setLatLng(ll);
+    if (m.follow) { const b = L.latLngBounds([ll]); const t = m.job.status === 'picked_up' ? [m.job.dropoff_lat, m.job.dropoff_lng] : [m.job.pickup_lat, m.job.pickup_lng]; if (t[0]) b.extend(t); m.map.fitBounds(b, {padding: [40, 40], maxZoom: 15}); }
+  }
+  note(id);
+}
+function note(id) {
+  const m = maps[id], el = $('mapn_' + id); if (!m || !el) return;
+  const l = locs[m.job.driver_id];
+  if (!l) { el.textContent = 'Η θέση του οδηγού θα εμφανιστεί μόλις ανοίξει την εφαρμογή στο κινητό του.'; return; }
+  const sec = Math.round((Date.now() - new Date(l.updated_at)) / 1000);
+  const ago = sec < 60 ? 'μόλις τώρα' : sec < 3600 ? `πριν ${Math.round(sec / 60)} λεπτά` : 'πριν πάνω από μία ώρα';
+  const j = m.job, t = j.status === 'picked_up' ? [j.dropoff_lat, j.dropoff_lng] : [j.pickup_lat, j.pickup_lng];
+  const mins = t[0] ? Math.max(1, Math.round(dist([l.lat, l.lng], t) * 1.35 / 25 * 60)) : null;
+  el.innerHTML = `Τελευταία θέση ${ago}.${mins ? ` Φτάνει ${j.status === 'picked_up' ? 'στον προορισμό' : 'για παραλαβή'} σε περίπου <b>${mins} ${mins === 1 ? 'λεπτό' : 'λεπτά'}</b> (χοντρική εκτίμηση).` : ''}${sec > 180 ? ' <span class="warn">Ο οδηγός ίσως έχει κλείσει την εφαρμογή.</span>' : ''}`;
+}
+function onLoc(payload) {
+  if (payload.eventType === 'DELETE') { const id = payload.old?.driver_id; if (id) delete locs[id]; }
+  else locs[payload.new.driver_id] = payload.new;
+  Object.keys(maps).forEach(placeCar);
+}
+function dropMaps() { Object.values(maps).forEach(m => m.map.remove()); maps = {}; clearInterval(ageT); }
 
 // ----- Έμπορος -----
 function merchantView() {
@@ -451,6 +564,7 @@ function merchantView() {
     } catch (err) { fail(err); } finally { busy = false; if (e.submitter.isConnected) { e.submitter.disabled = false; e.submitter.textContent = 'Δημοσίευση αποστολής'; } }
   };
   $('jl').onclick = jobAction;
+  drawMaps();
 }
 
 const steps = j => j.status === 'cancelled' ? '' : `<div class="steps">${STEPS.map((s, i) => `<span class="${i <= STEPS.indexOf(j.status) ? 'on' : ''}">${JST[s]}</span>`).join('')}</div>`;
@@ -466,7 +580,7 @@ function merchantList() {
     const photos = [thumb(j.pickup_photo_path, 'Στην παραλαβή'), thumb(j.proof_photo_path, 'Στην παράδοση'), thumb(j.no_invoice_photo_path, 'Χωρίς παραστατικό')].join('');
     return `<article class="job">${head(j, eur(j.price_cents))}${meta(j)}
      <div class="meta"><span>${esc(lbl(INV, j.invoice_type))} <b>${esc(j.invoice_number)}</b></span><span class="badge">${JST[j.status]}</span></div>
-     ${who}${steps(j)}
+     ${who}${steps(j)}${mapBox(j)}
      ${j.status === 'delivered' ? `<p class="okt">Παραδόθηκε ${esc(when(j.delivered_at))}. Το παρέλαβε: <b>${esc(j.received_by)}</b>.</p>` : ''}
      ${j.cancel_reason === 'no_invoice' ? '<p class="warn">Ο οδηγός δεν βρήκε παραστατικό στο δέμα και η κούρσα ακυρώθηκε.</p>' : ''}
      ${j.cancel_reason === 'merchant' ? '<p class="note">Την ακύρωσες εσύ.</p>' : ''}
@@ -478,7 +592,7 @@ function merchantList() {
 
 // ----- Οδηγός -----
 function driverView() {
-  app.innerHTML = `<div class="sum" id="dsum"></div><div class="g2">
+  app.innerHTML = `<div id="trk"></div><div class="sum" id="dsum"></div><div class="g2">
    <div><h2>Διαθέσιμες προσφορές</h2><div class="list" id="offers"></div></div>
    <div><h2>Οι κούρσες μου</h2><div class="list" id="runs"></div></div></div>`;
   driverLists();
@@ -503,20 +617,21 @@ function driverLists() {
     <div class="acts"><button type="button" class="ghost" data-a="rej" data-id="${j.id}">Όχι, ευχαριστώ</button><button type="button" class="okb" data-a="acc" data-id="${j.id}">Αποδοχή</button></div></article>`).join('')
     : '<div class="empty">Καμία νέα προσφορά αυτή τη στιγμή. Θα εμφανιστούν εδώ αμέσως μόλις δημοσιευτούν.</div>';
   $('runs').innerHTML = mine.length ? mine.map(runCard).join('') : '<div class="empty">Αποδέξου μια προσφορά για να ξεκινήσεις.</div>';
+  syncTracking();
 }
 function runCard(j) {
   const c = contacts[j.id] || {}, p = pend[j.id];
   const photo = (lab) => `<label for="ph_${j.id}">${lab}</label><div class="up"><input type="file" id="ph_${j.id}" data-photo="${j.id}" accept="image/*" capture="environment"><span id="pv_${j.id}" class="pv">${p ? `<img src="${p.url}" alt="Η φωτογραφία σου">` : ''}</span></div>`;
   let body = '';
   if (j.status === 'accepted') body = `
-    <ol class="todo"><li>Πήγαινε στο <b>${esc(j.pickup_address)}</b>, ${esc(j.pickup_area)}.</li>
+    <ol class="todo"><li>Πήγαινε στο <b>${esc(j.pickup_address)}</b>, ${esc(j.pickup_area)}. ${navLink(j.pickup_address, j.pickup_area)}</li>
      <li>Έλεγξε ότι το δέμα έχει <b>${esc(lbl(INV, j.invoice_type).toLowerCase())} αρ. ${esc(j.invoice_number)}</b>${j.invoice_path ? ` (<a href="${esc(urls[j.invoice_path] || '#')}" target="_blank" rel="noopener">δες το</a>)` : ''}.</li>
      <li>Βγάλε φωτογραφία το δέμα μαζί με το παραστατικό.</li></ol>
     ${photo('Φωτογραφία παραλαβής')}
     <div class="acts"><button type="button" class="okb" data-a="pick" data-id="${j.id}">Παρέλαβα το δέμα</button></div>
     <div class="acts"><button type="button" class="ghost" data-a="noinv" data-id="${j.id}">Δεν υπάρχει παραστατικό</button><button type="button" class="ghost" data-a="drop" data-id="${j.id}">Δεν μπορώ τελικά</button></div>`;
   if (j.status === 'picked_up') body = `
-    <ol class="todo"><li>Πήγαινε στο <b>${esc(j.dropoff_address)}</b>, ${esc(j.dropoff_area)}, έως <b>${esc(when(j.deadline))}</b>.</li>
+    <ol class="todo"><li>Πήγαινε στο <b>${esc(j.dropoff_address)}</b>, ${esc(j.dropoff_area)}, έως <b>${esc(when(j.deadline))}</b>. ${navLink(j.dropoff_address, j.dropoff_area)}</li>
      <li>Άφησε το δέμα και βγάλε φωτογραφία ότι το άφησες και είναι σε καλή κατάσταση.</li></ol>
     ${photo('Φωτογραφία παράδοσης')}
     <label for="rb_${j.id}">Ποιος το παρέλαβε</label><input id="rb_${j.id}" data-recv="${j.id}" value="${esc(recv[j.id] || '')}" placeholder="π.χ. Γιώργος, γκισέ μεταφορικής">
@@ -568,7 +683,7 @@ async function adminJobs() {
 }
 
 // ---------- Εκκίνηση ----------
-$('out').onclick = async () => { if (chan) { sb.removeChannel(chan); chan = null; } await sb.auth.signOut(); };
+$('out').onclick = async () => { stopTrack(); dropMaps(); if (chan) { sb.removeChannel(chan); chan = null; } await sb.auth.signOut(); };
 sb.auth.onAuthStateChange((ev, session) => {
   if (ev === 'PASSWORD_RECOVERY') return setTimeout(newPasswordView, 0);
   // Το SIGNED_IN έρχεται και όταν ο χρήστης ξαναγυρνά στην καρτέλα: τότε δεν ξαναφτιάχνουμε την οθόνη (θα χανόταν ό,τι γράφει)
