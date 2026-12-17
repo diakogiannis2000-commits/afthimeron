@@ -86,7 +86,7 @@ legend{font-weight:800;padding:0 6px}
 .job .docs{margin-top:0}
 .job label{margin-top:4px}
 .mutp{color:var(--mut)}
-@media(max-width:480px){.steps{font-size:12px}.steps span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.steps span:not(.on){color:transparent}.steps span.on:has(+ span:not(.on)),.steps span:last-child.on{color:var(--ink)}.steps span.on:not(:has(+ span:not(.on))):not(:last-child){color:transparent}}
+@media(max-width:480px){.steps{font-size:12px}.steps span{white-space:nowrap;overflow:visible}.steps span:not(.on){color:transparent}.steps span.on:has(+ span:not(.on)),.steps span:last-child.on{color:var(--ink)}.steps span.on:not(:has(+ span:not(.on))):not(:last-child){color:transparent}}
 .tabs4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));max-width:760px;gap:6px;padding:6px;margin-bottom:16px}
 .tabs4 button{white-space:nowrap;padding:0 10px;min-height:48px;border-radius:10px;font-size:15px}
 @media(max-width:600px){.tabs4{grid-template-columns:repeat(2,minmax(0,1fr))}}

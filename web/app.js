@@ -683,6 +683,18 @@ async function adminJobs() {
 }
 
 // ---------- Εκκίνηση ----------
+// Αν έχει βγει νεότερη έκδοση από αυτή που κράτησε το κινητό, φόρτωσέ τη
+async function checkVersion() {
+  const mine = document.querySelector('meta[name="afth-v"]')?.content;
+  if (!mine || mine === 'dev') return;
+  try {
+    const html = await (await fetch('./?nocache=' + Date.now(), {cache: 'no-store'})).text();
+    const live = html.match(/name="afth-v" content="([^"]+)"/)?.[1];
+    if (live && live !== mine && sessionStorage.getItem('afth-reloaded') !== live) { sessionStorage.setItem('afth-reloaded', live); location.reload(); }
+  } catch (e) {}
+}
+checkVersion();
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !trackJob) checkVersion(); });
 $('out').onclick = async () => { stopTrack(); dropMaps(); if (chan) { sb.removeChannel(chan); chan = null; } await sb.auth.signOut(); };
 sb.auth.onAuthStateChange((ev, session) => {
   if (ev === 'PASSWORD_RECOVERY') return setTimeout(newPasswordView, 0);
